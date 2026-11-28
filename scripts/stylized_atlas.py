@@ -1,0 +1,83 @@
+"""Bake front evidence into ring-surface UVs that standard MToon can consume."""
+import bpy
+import numpy as np
+from PIL import Image, ImageFilter
+
+from stylized_source_art import FABRIC_COLORS, HAIR_COLORS, projection_masks
+
+
+def bake_grid(positions, normals, width, height):
+    """Sample the UV grid in its original parameter domain with a periodic seam."""
+    row_fraction=np.linspace(0,positions.shape[0]-1,height)
+    col_fraction=np.linspace(0,positions.shape[1],width)
+    row_index=np.floor(row_fraction).astype(int)
+    col_index=np.floor(col_fraction).astype(int)%positions.shape[1]
+    next_row=np.minimum(row_index+1,positions.shape[0]-1)
+    next_col=(col_index+1)%positions.shape[1]
+    ry=(row_fraction-row_index)[:,None,None]
+    cx=(col_fraction-np.floor(col_fraction))[None,:,None]
+
+    def sample(grid):
+        upper=grid[row_index[:,None],col_index]*(1-cx)+grid[row_index[:,None],next_col]*cx
+        lower=grid[next_row[:,None],col_index]*(1-cx)+grid[next_row[:,None],next_col]*cx
+        return upper*(1-ry)+lower*ry
+
+    return sample(positions),sample(normals)
+
+
+def paint_atlases(model, source, palette, output):
+    swatch_dir=output/"atlases"
+    swatch_dir.mkdir(exist_ok=True)
+    image=source.resize((768,1152),Image.Resampling.LANCZOS)
+    masks={role:np.asarray(mask)/255 for role,mask in projection_masks(image).items()}
+    pixels=np.asarray(image.filter(ImageFilter.GaussianBlur(1.1)),dtype=float)
+    count=0
+    for obj,rows,columns in model.atlas_surfaces:
+        base=obj.data.materials[0]
+        name=base.name
+        if name not in HAIR_COLORS | FABRIC_COLORS:
+            continue
+        if obj.name.startswith(("Rear","Back","Nape","Heel")):
+            continue
+        role="hair" if name in HAIR_COLORS else "shorts" if name=="shorts" else "shirt"
+        positions=np.asarray([tuple(model.guide(v.co)) for v in obj.data.vertices]).reshape(rows,columns,3)
+        normals=np.asarray([tuple(v.normal) for v in obj.data.vertices]).reshape(rows,columns,3)
+        xyz,normal=bake_grid(positions,normals,256,256)
+        x=np.clip(np.rint(xyz[:,:,0]*image.width/model.guide_width).astype(int),0,image.width-1)
+        y=np.clip(np.rint(xyz[:,:,1]*image.height/model.guide_height).astype(int),0,image.height-1)
+        paint=pixels[y,x]
+        r,g,b,a=np.moveaxis(paint,-1,0)
+        angular=np.clip((-normal[:,:,1]-.15)/.57,0,1)
+        if role=="hair":
+            support=np.clip((g-120)/36,0,1)
+        elif role=="shirt":
+            support=np.clip((np.minimum(g,b)-134)/52,0,1)*(b>=r-9)
+        else:
+            support=.65*((np.minimum(g,b)>45)&(np.minimum(g,b)<151)&(abs(r-g)<25))
+        weight=.88*angular*masks[role][y,x]*a/255*support
+        if role=="hair":
+            weight*=.77
+        fallback=np.array([int(palette[name][i:i+2],16) for i in (0,2,4)])
+        baked=fallback+(paint[:,:,:3]-fallback)*weight[:,:,None]
+        # Pad the texture seam with the same periodic column from either side.
+        baked[:,-1]=baked[:,0]
+        path=swatch_dir/(obj.name.replace(" ","-")+".png")
+        Image.fromarray(np.rint(baked).astype("uint8")).save(path)
+        uv=obj.data.uv_layers.new(name="Ring atlas")
+        for polygon in obj.data.polygons:
+            ids=[divmod(obj.data.loops[loop].vertex_index,columns) for loop in polygon.loop_indices]
+            seam=any(col==0 for _,col in ids) and any(col==columns-1 for _,col in ids)
+            for loop,(row,col) in zip(polygon.loop_indices,ids,strict=True):
+                uv.data[loop].uv=(1. if seam and col==0 else col/columns,1-row/(rows-1))
+        material=base.copy()
+        material.name=f"Atlas {name} — {obj.name}"
+        texture=material.node_tree.nodes.new("ShaderNodeTexImage")
+        texture.image=bpy.data.images.load(str(path))
+        texture.image.pack()
+        texture.image.filepath=f"//atlases/{path.name}"
+        shader=material.node_tree.nodes.get("Principled BSDF")
+        shader.inputs["Specular IOR Level"].default_value=.16
+        material.node_tree.links.new(texture.outputs["Color"],shader.inputs["Base Color"])
+        obj.data.materials[0]=material
+        count+=1
+    return count

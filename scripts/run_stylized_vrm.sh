@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# -lt 2 ]]; then
-    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG]" >&2
+    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--stills]" >&2
     exit 2
 fi
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -11,6 +11,8 @@ python=${FORGE_PYTHON:-/usr/bin/python3}
 shift 2
 comparison=()
 voice=()
+export_options=()
+viewer_options=()
 if [[ $# -gt 0 && "$1" != --* ]]; then
     comparison=(--paper-front "$(realpath -e -- "$1")")
     shift
@@ -24,6 +26,22 @@ while [[ $# -gt 0 ]]; do
         --previous-front)
             comparison+=(--previous-front "$(realpath -e -- "${2:?Missing previous render}")")
             shift 2
+            ;;
+        --budget|--style)
+            export_options+=("$1" "${2:?Missing option value}")
+            shift 2
+            ;;
+        --views)
+            export_options+=("$1" "$(realpath -e -- "${2:?Missing views manifest}")")
+            shift 2
+            ;;
+        --lens-locks|--uv-atlas|--fit-front-face)
+            export_options+=("$1")
+            shift
+            ;;
+        --stills)
+            viewer_options+=(--stills)
+            shift
             ;;
         *)
             echo "Unknown argument: $1" >&2
@@ -43,11 +61,14 @@ unset DISPLAY WAYLAND_DISPLAY
 fixture=examples/fixtures/blonde-red-eyes
 "$python" scripts/forge.py build "$fixture/rig-4heads.json" "$out/png-model"
 if ! blender -b --factory-startup --offline-mode --python-exit-code 1 --python scripts/stylized_vrm.py -- \
-    "$out/png-model" "$runtime" "$out" > "$out/export.log" 2>&1; then
+    "$out/png-model" "$runtime" "$out" "${export_options[@]}" > "$out/export.log" 2>&1; then
     tail -40 "$out/export.log" >&2
     exit 1
 fi
-node scripts/paper_viewer/verify.mjs "$out" --stylized "${voice[@]}"
+node scripts/paper_viewer/verify.mjs "$out" --stylized "${voice[@]}" "${viewer_options[@]}"
+if [[ ${#viewer_options[@]} -gt 0 ]]; then
+    exit 0
+fi
 if [[ ${#voice[@]} -gt 0 ]]; then
     comparison+=(--voice "${voice[0]}")
 fi

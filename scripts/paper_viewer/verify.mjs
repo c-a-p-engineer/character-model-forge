@@ -14,6 +14,8 @@ const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
 const stylized = process.argv.includes("--stylized");
 const speechOnly = process.argv.includes("--speech-only");
+const stills = process.argv.includes("--stills");
+const bodyStudy = process.argv.includes("--body-study");
 const voiceDirectory = process.argv.slice(3).find(value => !value.startsWith("--"));
 const library = import.meta.dirname;
 const profile = await mkdtemp(join(tmpdir(), "forge-paper-chromium-"));
@@ -72,16 +74,40 @@ async function renderStylized(status) {
     await writeFile(path, Buffer.from(data, "base64"));
   }
   for (const [id, pose] of Object.entries(poses)) await render(join(out,`${id}.png`),pose);
+  if (stills) {
+    await writeFile(join(out,"stylized-viewer.json"),JSON.stringify({...status,renderedStills:Object.keys(poses)},null,2)+"\n");
+    return;
+  }
   const influence = (pose, amount) => Object.fromEntries(Object.entries(pose.angles)
     .map(([name, angles]) => [name, angles.map(angle => angle*amount)]));
-  const phases = [
+  const bodyPhases = [
+    ["walk","その場で歩行",36,p => {
+      const step=2*Math.PI*2*p;
+      const beat=Math.sin(step);
+      return {azimuth:34,angles:{
+        leftUpperLeg:[.41*beat,0,0],rightUpperLeg:[-.41*beat,0,0],
+        leftLowerLeg:[.68*Math.max(0,-beat),0,0],rightLowerLeg:[.68*Math.max(0,beat),0,0],
+        leftUpperArm:[-.32*beat,0,.06],rightUpperArm:[.32*beat,0,-.06],
+        leftFoot:[-.18*beat,0,0],rightFoot:[.18*beat,0,0],
+        head:[0,.05*beat,0],
+      }};
+    }],
+    ["wave","手を振る",36,p => {
+      const lift=Math.sin(Math.PI*p)**.55;
+      return {azimuth:-17,angles:{
+        rightUpperArm:[-.18*lift,0,-.82*lift],rightLowerArm:[-.28*lift,0,-.80*lift],
+        rightHand:[0,0,.32*lift*Math.sin(8*Math.PI*p)],head:[0,-.07*lift,.10*lift],
+      }};
+    }],
+  ];
+  const phases = bodyStudy ? bodyPhases : [
     ["turn", "360° 回転", 54, p => ({ azimuth:360*p })],
     ...[["shoulder","肩と袖"],["elbow","肘を曲げる"],["knee","膝を曲げる"],["head-turn","首を回す"]]
       .map(([id,label]) => [id,label,24,p => ({ azimuth:poses[id].azimuth,
         angles:influence(poses[id], Math.sin(Math.PI*p)**2) })]),
     ["blink","まばたき",24,p => ({ face:true,blink:Math.max(0,Math.sin(4*Math.PI*p))**8 })],
   ];
-  if (poses.grip) {
+  if (poses.grip && !bodyStudy) {
     phases.push(
       ["grip","指の開閉",26,p => ({ ...poses.grip,angles:influence(poses.grip,Math.sin(Math.PI*p)**2) })],
       ["cowlick","アホ毛の動き",24,p => ({ face:true,hair:{
@@ -101,7 +127,7 @@ async function renderStylized(status) {
     }
   }
   const fps = 18;
-  const speech = voiceDirectory ? JSON.parse(await readFile(join(voiceDirectory,"zundamon-timing.json"),"utf8")) : null;
+  const speech = voiceDirectory && !bodyStudy ? JSON.parse(await readFile(join(voiceDirectory,"zundamon-timing.json"),"utf8")) : null;
   let speechReport;
   if (speech) {
     const leadFrames = 6;

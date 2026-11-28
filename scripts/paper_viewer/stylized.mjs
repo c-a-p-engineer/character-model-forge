@@ -26,11 +26,35 @@ try {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = .9;
 
+  if (manifest.reference_only) {
+    const box = new THREE.Box3().setFromObject(vrm.scene);
+    const extent=box.getSize(new THREE.Vector3());
+    if (!(extent.y>0)) throw new Error("Empty reference bounds");
+    const scaling=1.60/extent.y;
+    const center=box.getCenter(new THREE.Vector3());
+    vrm.scene.scale.multiplyScalar(scaling);
+    vrm.scene.position.sub(new THREE.Vector3(center.x,box.min.y,center.z).multiplyScalar(scaling));
+    window.stylizedFrame = state => {
+      const angle=(state.azimuth ?? 0)*Math.PI/180;
+      camera.zoom=state.face ? 2.55 : 1;
+      camera.updateProjectionMatrix();
+      const y=state.face ? 1.34 : .81;
+      camera.position.set(3*Math.sin(angle),y+.04,3*Math.cos(angle));
+      camera.lookAt(0,y,0);
+      renderer.render(scene,camera);
+      return renderer.domElement.toDataURL("image/png").split(",")[1];
+    };
+    window.stylizedPoses=Object.fromEntries([["front",{}],["three-quarter",{azimuth:45}],
+      ["side",{azimuth:90}],["rear-quarter",{azimuth:135}],["back",{azimuth:180}],
+      ["face-open",{face:true}],["face-quarter",{face:true,azimuth:45}]]);
+    window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name};
+  } else {
   const meshes = new Map();
   vrm.scene.traverse(mesh => {
-    if (mesh.isSkinnedMesh) {
+    const association=loaded.parser.associations.get(mesh)?.meshes;
+    if (mesh.isSkinnedMesh && association!==undefined) {
       mesh.frustumCulled = false;
-      meshes.set(loaded.parser.associations.get(mesh)?.meshes, mesh);
+      meshes.set(association, mesh);
     }
   });
   const controls = ["head", ...["left","right"].flatMap(side =>
@@ -89,6 +113,8 @@ try {
     camera.updateProjectionMatrix();
     camera.position.copy(center).add(new THREE.Vector3(3*Math.sin(azimuth),.04,3*Math.cos(azimuth)));
     camera.lookAt(center);
+    const materials = new Set([...meshes.values()].flatMap(mesh => mesh.material));
+    for (const mat of materials) mat.wireframe=Boolean(state.wire);
     renderer.render(scene,camera);
     return renderer.domElement.toDataURL("image/png").split(",")[1];
   }
@@ -162,8 +188,9 @@ try {
   if (draw() !== draw({azimuth:360})) throw new Error("Turn does not return to the front");
   window.stylizedFrame = draw;
   window.stylizedPoses = Object.fromEntries([
-    ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["back",{azimuth:180}],
-    ["face-open",{face:true}],["blink",{face:true,blink:1}],
+    ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["rear-quarter",{azimuth:135}],["back",{azimuth:180}],
+    ["face-open",{face:true}],["face-quarter",{face:true,azimuth:45}],
+    ["face-profile",{face:true,azimuth:80}],["wire",{face:true,azimuth:35,wire:true}],["blink",{face:true,blink:1}],
     ...(manifest.finger_bones?.length ? [["open-hand",{azimuth:-56,focus:"rightHand"}]] : []),
     ...visemes.map(viseme => [`viseme-${viseme}`,{face:true,viseme}]), ...probes.map(([id,,pose]) => [id,pose]),
   ]);
@@ -173,6 +200,7 @@ try {
       renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL),
     independentViewer:"three-vrm 3.6.0 / three.js 0.180.0",
   };
+  }
 } catch (error) {
   window.paperStatus = { error:String(error.stack ?? error) };
 }

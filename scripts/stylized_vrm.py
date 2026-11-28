@@ -17,6 +17,8 @@ from paper_vrm import ADDON, REQUIRED, skeleton
 from rig import Renderer, write_json
 from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
+from stylized_surface import DENSITIES, counts, lock_section, material_style
+from stylized_views import fit_rear_hair, fit_visible_cheeks, load_views
 
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
 GUIDE_HEIGHT = 650
@@ -80,11 +82,15 @@ def interpolate(rows, steps=4):
 class Model:
     guide_width = GUIDE_WIDTH
     guide_height = GUIDE_HEIGHT
+    head_profile = HEAD_PROFILE
     face_rings = list(interpolate(HEAD_PROFILE,steps=8))
     material = staticmethod(material)
 
-    def __init__(self, renderer, rig, world):
+    def __init__(self, renderer, rig, world, budget, lens_locks):
         self.renderer = renderer
+        self.budget = budget
+        self.lens_locks = lens_locks
+        self.atlas_surfaces = []
         self.rig = rig
         self.world = world
         self.sx = renderer.rig["canvas"][0] / GUIDE_WIDTH
@@ -149,9 +155,12 @@ class Model:
             for a in range(0,len(points)-samples,samples) for j in range(samples)
         ]
         faces.extend((tuple(reversed(range(samples))),tuple(range(len(points)-samples,len(points)))))
-        return self.mesh(name, points, faces, color, influence)
+        obj=self.mesh(name, points, faces, color, influence)
+        self.atlas_surfaces.append((obj,len(rows),samples))
+        return obj
 
     def lathe(self, name, controls, color, influence, samples=32, steps=4):
+        samples,steps=counts(samples,steps,self.budget,"face" if name=="Head" else "body")
         rows = [[(x+max(.25,rx)*cos(t), y, d+max(.25,rd)*sin(t))
                  for t in (2*pi*n/samples for n in range(samples))]
                 for x,y,d,rx,rd in interpolate(controls,steps)]
@@ -161,13 +170,17 @@ class Model:
         x, y, d = center
         rx, ry, rd = scale
         # Narrow poles are capped by the surface builder.
-        controls = [(x,y+ry*cos(pi*j/16),d,max(.15,rx*sin(pi*j/16)),max(.15,rd*sin(pi*j/16)))
-                    for j in range(16,-1,-1)]
-        rows = [[(cx+a*cos(t), cy, depth+b*sin(t)) for t in (2*pi*n/32 for n in range(32))]
+        samples,spans=counts(32,16,self.budget,"face" if joint=="head" else "body")
+        controls = [(x,y+ry*cos(pi*j/spans),d,max(.15,rx*sin(pi*j/spans)),max(.15,rd*sin(pi*j/spans)))
+                    for j in range(spans,-1,-1)]
+        rows = [[(cx+a*cos(t), cy, depth+b*sin(t)) for t in (2*pi*n/samples for n in range(samples))]
                 for cx,cy,depth,a,b in controls]
-        return self.rings(name, rows, color, lambda p: weights(joint), samples=32)
+        return self.rings(name, rows, color, lambda p: weights(joint), samples=samples)
 
     def tube(self, name, controls, color, influence, samples=16, steps=4):
+        feature = "finger" if name.startswith("Finger") else "face" if name in ("Mouth","Smile") else "body"
+        samples,steps=counts(samples,steps,self.budget,feature)
+        lens=self.lens_locks and color in ("hair","gold","hairShade","underHair","hairLight")
         locations = list(interpolate(controls,steps))
         rows = []
         for i,(x,y,d,rx,rd) in enumerate(locations):
@@ -178,8 +191,13 @@ class Model:
             if not side.length:
                 side = Vector((1,0,0))
             forward = side.cross(axis)
-            rows.append([point+side*max(.1,rx)*cos(t)+forward*max(.1,rd)*sin(t)
-                         for t in (2*pi*j/samples for j in range(samples))])
+            row=[]
+            for j in range(samples):
+                angle=2*pi*j/samples
+                width,depth=max(.1,rx),max(.1,rd)
+                u,v=lock_section(angle,width,depth) if lens else (width*cos(angle),depth*sin(angle))
+                row.append(point+side*u+forward*v)
+            rows.append(row)
         return self.rings(name, rows, color, influence, samples)
 
     def face_depth(self, x, y):
@@ -248,8 +266,8 @@ class Model:
                          for x,y,r in path],color,lambda p: weights("head"),samples=8)
 
 
-def build_head(model, source, annotation, output):
-    model.lathe("Head",HEAD_PROFILE,"skin",lambda p: weights("head"),80,steps=8)
+def build_head(model, source, annotation, output, views, alignment):
+    model.lathe("Head",model.head_profile,"skin",lambda p: weights("head"),80,steps=8)
     model.ball("Neck", (216,233,0),(18,27,18),"skin","neck")
     for side in (-1,1):
         ear_x = 216+side*63
@@ -271,9 +289,11 @@ def build_head(model, source, annotation, output):
     model.mouth()
 
     head = lambda p: weights("head")
-    model.lathe("Rear hair volume",[(216,37,-15,3,7),(216,48,-16,43,43),(216,75,-22,73,56),
+    nape = [(216,37,-15,3,7),(216,48,-16,43,43),(216,75,-22,73,56),
         (216,115,-27,89,61),(216,162,-29,91,58),(216,191,-34,84,51),
-        (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)],"hair",head,64,steps=8)
+        (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)]
+    nape=fit_rear_hair(nape,views,alignment,GUIDE_HEIGHT)
+    model.lathe("Rear hair volume",nape,"hair",head,64,steps=8)
     for side in (-1,1):
         def lock(name, rows, color):
             model.tube(f"{name} {side}",[(216+side*x,y,d,w,h) for x,y,d,w,h in rows],color,head,40,steps=8)
@@ -446,7 +466,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("model","addon","output"):
         parser.add_argument(field,type=Path)
+    parser.add_argument("--budget",type=int,choices=DENSITIES,default=156000)
+    parser.add_argument("--style",choices=("pbr","unlit","mtoon"),default="pbr")
+    parser.add_argument("--lens-locks",action="store_true")
+    parser.add_argument("--uv-atlas",action="store_true")
+    parser.add_argument("--views",type=Path)
+    parser.add_argument("--fit-front-face",action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    if args.style=="mtoon" and not args.uv_atlas:
+        parser.error("MToon requires UV atlases for the illustration colors")
     renderer = Renderer(args.model.resolve())
     if renderer.rig["id"] != "blonde-red-eyes-4heads":
         raise ValueError("This design preset is indexed to the four-head fixture")
@@ -459,7 +487,7 @@ def main():
     rig.name = "Four-head humanoid"
     vrm = rig.data.vrm_addon_extension.vrm1
     vrm.meta.vrm_name = "Blonde red eyes — Stylized 3D"
-    model = Model(renderer,rig,world)
+    model = Model(renderer,rig,world,args.budget,args.lens_locks)
     detail = json.loads((Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes/rig-4heads-detail.json").read_text())
     transcription(model,detail)
     path = args.output.resolve()
@@ -467,23 +495,38 @@ def main():
     annotation = json.loads((reference_dir/"rig-4heads.json").read_text())
     with Image.open(reference_dir/annotation["source"]) as original:
         source=original.convert("RGBA")
-    build_head(model,source,annotation,path)
+    face_fit=[]
+    if args.fit_front_face:
+        mouth=annotation["face"]["mouth"]
+        model.head_profile,face_fit=fit_visible_cheeks(HEAD_PROFILE,source,(GUIDE_WIDTH,GUIDE_HEIGHT),
+                                                       mouth["sample"],mouth["mask"])
+        model.face_rings=list(interpolate(model.head_profile,steps=8))
+    views,alignment=load_views(args.views) if args.views else ({},{})
+    build_head(model,source,annotation,path,views,alignment)
     build_body(model)
-    painted=paint_volumes(model,source,linear)
+    if args.uv_atlas:
+        from stylized_atlas import paint_atlases
+        painted=paint_atlases(model,source,PALETTE,path)
+    else:
+        painted=paint_volumes(model,source,linear)
     joints = {bone.name: [bone.head_local.x,bone.head_local.z,-bone.head_local.y]
               for bone in rig.data.bones}
     bpy.ops.wm.save_as_mainfile(filepath=str(path/"stylized-avatar.blend"))
     for obj in bpy.context.scene.objects:
         obj.select_set(obj == rig or obj.parent == rig)
     vrm_file = path/"stylized-avatar.vrm"
-    result = bpy.ops.export_scene.vrm("EXEC_DEFAULT",filepath=str(vrm_file),
+    raw=path/"stylized-avatar-raw.vrm"
+    result = bpy.ops.export_scene.vrm("EXEC_DEFAULT",filepath=str(raw),
                                       armature_object_name=rig.name,export_only_selections=True)
-    if result != {"FINISHED"} or not vrm_file.is_file():
+    if result != {"FINISHED"} or not raw.is_file():
         raise RuntimeError(f"VRM export failed: {result}")
+    material_style(raw,vrm_file,args.style)
+    raw.unlink(missing_ok=True)
     write_json(path/"stylized-export.json",inspect_vrm(vrm_file) | {
         "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
         "source_painted_volumes":painted,"illustrated_eyes":True,
+        "reference_alignment":alignment,"visible_face_fit":face_fit,"budget_target":args.budget,"material_style":args.style,"lens_locks":args.lens_locks,"uv_atlas":args.uv_atlas,
     })
 
 
