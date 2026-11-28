@@ -68,6 +68,17 @@ The [continuous joint backend](references/paper-joints.md) adds source-guided to
 
 Acceptance: a valid VRM file loads in a reference viewer and performs representative motions; preserve the reference-pose appearance. Paper VRM is a project-specific model style, not a new VRM standard.
 
+### Next task — Paper VRM shoulder and sleeve deformation
+
+Start with the four-head fixture. When both arms are raised, the viewer reports 29 projected triangle flips and seven intra-surface boundary crossings. The rendered fold near the sleeve and underarm is visible, and the existing 12-case suite can reproduce it. Stabilize this joint before tuning the elbow at 135° or adding new views. [Baseline renders and replay](references/paper-joints.md#verified-results)
+
+1. Render the neutral, single-arm lift and both-arms-up poses at matching zoom and angles. Follow each cuff and the underarm from rest to maximum lift. Record shoulder-local flips, crossings, coverage loss and visible line breaks. Keep the whole-pose counts for comparison with the saved baseline.
+2. Test an anatomically localized shoulder weight field and joint-loop layout derived from the guide and garment mask. Check that the cuff follows the upper arm, the chest stays stable and the inner sleeve retains coverage. Use standard VRM skinning for the first comparison.
+3. Compare each candidate with the current four-head VRM. Require a visibly smoother sleeve contour and fewer shoulder-local flips and crossings. Preserve the neutral-art gates, the 90° elbow and hand-wave results, and independent sleeve and expression controls. Rerun all 12 poses on all three proportions before adopting an improvement.
+4. Save the same-angle before/after close-ups, motion video, pose reports and reproduction command. If standard weights reach a plateau, record where and test pose-space correction as a separate candidate with its viewer requirements.
+
+After the shoulder pass, address inside-elbow folding at 135°. The current maximum local coverage loss is 23.0% on four heads and 47.6% on six heads. Keep the [deferred 2D items](references/next-milestone.md#deferred-2d-improvements) and profile/rear artwork on their existing tracks.
+
 ## v0.5 — Deformable 2D
 
 - [ ] Generate triangulated meshes, weights, deformation controls and facial parameters.
