@@ -19,6 +19,7 @@ from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
 from stylized_surface import DENSITIES, counts, lock_section, material_style
 from stylized_face_flow import orbital_depth, orbital_guides, orbital_rows, rear_hair_offset
+from stylized_hair_ribbons import hem_offset, ribbon_rows
 from stylized_views import fit_rear_width, fit_rear_hair, fit_visible_cheeks, load_views
 
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
@@ -201,6 +202,11 @@ class Model:
                 position = i / (len(locations) - 1)
                 thickness = .85 - .30 * smooth(.12, .85, position)
                 rd -= max(0., rd - 5.) * (1. - thickness)
+            if getattr(self, "hair_guides", ()) and ("bang" in name.lower() or "front lock" in name):
+                position = i / (len(locations) - 1)
+                rd *= .94 - .36 * smooth(.22, .95, position)
+                rx *= 1. - .35 * smooth(.68, 1., position)
+                point.z -= 2.4 * (1. - smooth(.05, .35, position))
             for j in range(samples):
                 angle=2*pi*j/samples
                 width,depth=max(.1,rx),max(.1,rd)
@@ -242,18 +248,33 @@ class Model:
         _,steps=counts(88,11,self.budget,"body")
         # The rear has eleven grooves. Keep enough samples across each groove.
         samples=112
-        rings=[]
-        for x,y,d,rx,rd in interpolate(controls,steps):
-            row=[]
-            width = posterior_width(y) if posterior_width else 1.
-            for col in range(samples):
-                angle=2*pi*col/samples
-                radial,hem=rear_hair_offset(y,angle)
-                rear_blend = smooth(0., .80, -sin(angle))
-                section = 1. + (width - 1.) * rear_blend
-                row.append((x+(rx+radial)*section*cos(angle),y+hem,d+(rd+radial)*sin(angle)))
-            rings.append(row)
-        return self.rings("Flowed hair cap",rings,"hair",influence,samples)
+        profile = list(interpolate(controls, steps))
+        guides = getattr(self, "hair_guides", ())
+        widths = [posterior_width(row[1]) if posterior_width else 1. for row in profile]
+
+        def cross_section(row, width, angle):
+            x,y,d,rx,rd = row
+            radial,hem = rear_hair_offset(y,angle)
+            section = 1. + (width - 1.) * smooth(0., .80, -sin(angle))
+            if guides and self.hair_variant == "shell":
+                hem += hem_offset(angle, (y-controls[0][1])/(controls[-1][1]-controls[0][1]), guides)
+            return (x+(rx+radial)*section*cos(angle), y+hem, d+(rd+radial)*sin(angle))
+
+        rings = [[cross_section(row,width,2*pi*col/samples) for col in range(samples)]
+                 for row,width in zip(profile,widths,strict=True)]
+        cap = self.rings("Flowed hair cap",rings,"hair",influence,samples)
+        if guides and self.hair_variant == "ribbon":
+            def surface(height, angle):
+                index = max(0., min(1., height)) * (len(profile) - 1)
+                low = int(index)
+                high = min(low+1,len(profile)-1)
+                t = index-low
+                a,b = (cross_section(profile[i],widths[i],angle) for i in (low,high))
+                return tuple(x+(y-x)*t for x,y in zip(a,b,strict=True))
+
+            for index, guide in enumerate(guides):
+                self.rings(f"Rear ribbon lock {index+1}",ribbon_rows(guide,surface,interpolate),"hair",influence,16)
+        return cap
 
     def facial_disk(self, name, color, surface, expression_surfaces=None):
         count = 28
@@ -360,7 +381,8 @@ def build_head(model, source, annotation, output, views, alignment):
         def lock(name, rows, color):
             model.tube(f"{name} {side}",[(216+side*x,y,d,w,h) for x,y,d,w,h in rows],color,head,40,steps=8)
 
-        lock("Lower hair lining",[(66,132,-14,16,26),(73,166,-10,20,26),(69,202,-9,16,26),
+        if not model.hair_guides:
+            lock("Lower hair lining",[(66,132,-14,16,26),(73,166,-10,20,26),(69,202,-9,16,26),
                                   (60,224,0,12,14),(49,233,5,1,1)],"underHair")
         lock("Side hair",[(29,62,-3,12,16),(59,80,9,19,20),(75,119,19,18,24),
                           (84,164,22,14,18),(81,199,24,12,15),(62,225,32,.30,.45)],"gold")
@@ -368,7 +390,8 @@ def build_head(model, source, annotation, output, views, alignment):
                             (91,207,4,9,13),(82,225,13,.3,.4)],"hair")
         lock("Temple strand",[(28,81,25,11,12),(51,103,39,12,11),(60,133,46,12,11),
                               (62,165,37,9,14),(49,192,40,.5,.5)],"gold")
-        lock("Nape inner lock",[(24,159,-60,13,12),(32,189,-67,15,10),
+        if not model.hair_guides:
+            lock("Nape inner lock",[(24,159,-60,13,12),(32,189,-67,15,10),
              (44,213,-63,12,9),(49,228,-52,.4,.5)],"underHair")
         if not model.detailed_flow:
             lock("Rear locks",[(27,76,-60,12,11),(48,110,-68,16,13),(64,154,-68,18,13),
@@ -539,6 +562,8 @@ def main():
     parser.add_argument("--facial-flow-detail",action="store_true")
     parser.add_argument("--refine-hair",action="store_true")
     parser.add_argument("--rear-hair-pigment",action="store_true")
+    parser.add_argument("--hair-guides",type=Path)
+    parser.add_argument("--hair-variant",choices=("shell","ribbon"),default="ribbon")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if args.style=="mtoon" and not args.uv_atlas:
         parser.error("MToon requires UV atlases for the illustration colors")
@@ -557,6 +582,10 @@ def main():
     model = Model(renderer,rig,world,args.budget,args.lens_locks)
     model.detailed_flow=args.facial_flow_detail
     model.refine_hair=args.refine_hair
+    model.hair_guides=json.loads(args.hair_guides.read_text())["guides"] if args.hair_guides else ()
+    model.hair_variant=args.hair_variant
+    if model.hair_guides and not (args.facial_flow_detail and args.refine_hair and args.uv_atlas):
+        parser.error("--hair-guides requires --facial-flow-detail, --refine-hair and --uv-atlas")
     detail = json.loads((Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes/rig-4heads-detail.json").read_text())
     transcription(model,detail)
     path = args.output.resolve()

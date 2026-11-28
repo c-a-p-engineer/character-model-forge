@@ -139,6 +139,8 @@ The [head study](references/external-head-study.md) rendered the current head, a
 
 The [hair-only study](references/multiview-hair.md) uses the supplied side and rear art to constrain the existing cap and transfer softened pigment to the rear UV atlas. It preserves the baseline face and body payloads. Next, annotate strand ends and test a few thin, independently tapered rear locks before reducing tessellation or running view ablations.
 
+The [rear strand comparison](references/rear-hair-handoff.md) tested three shell-mounted ribbons and a sculpted hem. D3 remains the reference after visible attachment seams and insufficient separation of rear locks. Continue with a shared-boundary or partitioned-surface prototype before optimizing mesh counts.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

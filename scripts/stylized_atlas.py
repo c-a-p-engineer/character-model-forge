@@ -43,7 +43,7 @@ def paint_atlases(model, source, palette, output, rear_reference=None):
         name=base.name
         if name not in HAIR_COLORS | FABRIC_COLORS:
             continue
-        if obj.name.startswith(("Rear","Back","Nape","Heel")):
+        if obj.name.startswith(("Rear","Back","Nape","Heel")) and not obj.name.startswith("Rear ribbon lock"):
             continue
         role="hair" if name in HAIR_COLORS else "shorts" if name=="shorts" else "shirt"
         positions=np.asarray([tuple(model.guide(v.co)) for v in obj.data.vertices]).reshape(rows,columns,3)
@@ -65,6 +65,20 @@ def paint_atlases(model, source, palette, output, rear_reference=None):
             weight*=.77
         fallback=np.array([int(palette[name][i:i+2],16) for i in (0,2,4)])
         baked=fallback+(paint[:,:,:3]-fallback)*weight[:,:,None]
+        if getattr(model, "hair_guides", ()) and obj.name.startswith(("Side hair","Side strand","Temple strand")):
+            # Use the inward face of the existing locks as the lining.
+            inward = normal[:,:,0] * -np.sign(xyz[:,:,0] - model.guide_width / 2)
+            tint = np.clip((inward-.03)/.62,0,1)*np.clip((xyz[:,:,1]/model.guide_height-.23)/.095,0,1)
+            pink = np.array([int(palette["underHair"][i:i+2],16) for i in (0,2,4)])
+            baked += (pink-baked)*tint[:,:,None]*.9
+        if obj.name.startswith("Rear ribbon lock"):
+            # UV runs root to tip. Add a narrow cross-strand pigment band and
+            # keep the lateral edges darker to separate overlapping forms.
+            across = np.linspace(0,2*np.pi,256)[None,:]
+            along = np.linspace(0,1,256)[:,None]
+            bands = 11*np.exp(-((along-.32)/.055)**2) - 15*np.abs(np.cos(across))**5
+            baked += bands[:,:,None]*np.array([.8,1.,.85])
+            np.clip(baked,0,255,out=baked)
         if obj.name=="Flowed hair cap":
             for j,column in enumerate(np.linspace(0,2,256)):
                 if column<1:

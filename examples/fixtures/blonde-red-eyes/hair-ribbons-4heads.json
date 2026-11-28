@@ -1,0 +1,14 @@
+{
+  "source": "blonde-red-eyes-4heads-back.png",
+  "observations": "Three broad locks flank the lower center. Roots are inferred from the drawn upper arcs. Dark edges converge at the tips and pale highlights cross the upper third.",
+  "pixel_paths": [
+    [[423, 151], [403, 315], [442, 535]],
+    [[514, 112], [512, 295], [512, 541]],
+    [[598, 153], [622, 315], [579, 534]]
+  ],
+  "guides": [
+    [[0.66, 0.23, 0.023], [0.68, 0.62, 0.105], [0.65, 0.80, 0.078], [0.64, 0.92, 0.002]],
+    [[0.50, 0.10, 0.017], [0.49, 0.57, 0.093], [0.49, 0.79, 0.077], [0.50, 0.94, 0.002]],
+    [[0.34, 0.23, 0.023], [0.32, 0.62, 0.105], [0.35, 0.80, 0.078], [0.36, 0.92, 0.002]]
+  ]
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# -lt 2 ]]; then
-    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--facial-flow-detail] [--refine-hair] [--rear-hair-pigment] [--stills]" >&2
+    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--facial-flow-detail] [--hair-guides JSON] [--hair-variant shell|ribbon] [--refine-hair] [--rear-hair-pigment] [--stills]" >&2
     exit 2
 fi
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -27,11 +27,11 @@ while [[ $# -gt 0 ]]; do
             comparison+=(--previous-front "$(realpath -e -- "${2:?Missing previous render}")")
             shift 2
             ;;
-        --budget|--style)
+        --budget|--style|--hair-variant)
             export_options+=("$1" "${2:?Missing option value}")
             shift 2
             ;;
-        --views)
+        --views|--hair-guides)
             export_options+=("$1" "$(realpath -e -- "${2:?Missing views manifest}")")
             shift 2
             ;;
