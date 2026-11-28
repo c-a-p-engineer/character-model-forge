@@ -68,9 +68,9 @@ The [continuous joint backend](references/paper-joints.md) adds source-guided to
 
 Acceptance: a valid VRM file loads in a reference viewer and performs representative motions; preserve the reference-pose appearance. Paper VRM is a project-specific model style, not a new VRM standard.
 
-### Next task — Paper VRM shoulder and sleeve deformation
+### Paper VRM backlog — Shoulder and sleeve deformation
 
-Start with the four-head fixture. When both arms are raised, the viewer reports 29 projected triangle flips and seven intra-surface boundary crossings. The rendered fold near the sleeve and underarm is visible, and the existing 12-case suite can reproduce it. Stabilize this joint before tuning the elbow at 135° or adding new views. [Baseline renders and replay](references/paper-joints.md#verified-results)
+Start with the four-head fixture. When both arms are raised, the viewer reports 29 projected triangle flips and seven intra-surface boundary crossings. The rendered fold near the sleeve and underarm is visible, and the existing 12-case suite can reproduce it. When this track resumes, stabilize this joint before tuning the elbow at 135° or adding new views. [Baseline renders and replay](references/paper-joints.md#verified-results)
 
 1. Render the neutral, single-arm lift and both-arms-up poses at matching zoom and angles. Follow each cuff and the underarm from rest to maximum lift. Record shoulder-local flips, crossings, coverage loss and visible line breaks. Keep the whole-pose counts for comparison with the saved baseline.
 2. Test an anatomically localized shoulder weight field and joint-loop layout derived from the guide and garment mask. Check that the cuff follows the upper arm, the chest stays stable and the inner sleeve retains coverage. Use standard VRM skinning for the first comparison.
@@ -105,6 +105,15 @@ Acceptance: consistent appearance across documented supported view ranges; infer
 - [ ] Validate VRM export and improve shape using multi-angle feedback.
 
 Acceptance: a complete volumetric rigged model with usable appearance and deformation; compare against the 2D and paper VRM baseline. Document reconstruction uncertainty.
+
+### Next model — Four-head stylized 3D VRM
+
+Build one volumetric model from the existing four-head front illustration and its annotated proportions. The first 3D pass tests whether the character reads consistently from the side and back and whether the arms, legs and head deform in depth. Volumetric geometry supports these tests directly. Layered 2.5D remains a separate option for shots that need strong frontal resemblance over a limited camera range.
+
+1. Use headless Blender Python on CPU to block out the head, hair, torso, sleeves, arms and legs. Preserve the four-head proportions, blonde hair and cowlick, red eyes and main clothing shapes. Record the assumed side and rear shapes.
+2. Export a skinned VRM 1.0 and load it in the existing independent viewer. Render front, three-quarter, side and rear comparisons and a 360° turn. Require recognizable character features at the front and coherent hair, clothing and silhouette through the turn.
+3. Verify shoulder raise, elbow and knee bend, head turn and blink. Save the VRM, pose sheet, motion clip and replay command. Add speech and detailed cloth or hair deformation in a follow-up pass.
+4. Compare the front render with the source and Paper VRM. Use the same pose names where applicable. Report any visible distortion and identify inferred depth features separately from observable source details.
 
 ## v1.0 — Multi-backend Character Model Forge
 

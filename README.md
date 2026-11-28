@@ -65,7 +65,7 @@ The [guide template](templates/guide-v1.json), [rigging notes](references/riggin
 
 Use the [motion suite](references/motion-suite.md) to render idle, blinking, horizontal gaze, tuft sway, left and right hand waves, knee and ankle motion, then timed speech. The runner checks each frame and produces one audio-enabled MP4 with numbered scene headers and optional VOICEVOX announcements.
 
-The [saved baseline](references/baseline.md) provides one CPU replay command for all three proportions, a pinned audio dependency list, and the saved verification criteria. The [current development priority](ROADMAP.md#next-task--paper-vrm-shoulder-and-sleeve-deformation) is Paper VRM shoulder and sleeve deformation. The [2D improvement backlog](references/next-milestone.md#deferred-2d-improvements) remains available for later work.
+The [saved baseline](references/baseline.md) provides one CPU replay command for all three proportions, a pinned audio dependency list, and the saved verification criteria. The [next model](ROADMAP.md#next-model--four-head-stylized-3d-vrm) is a four-head stylized 3D VRM. See the [Paper VRM backlog](ROADMAP.md#paper-vrm-backlog--shoulder-and-sleeve-deformation) and [2D improvement backlog](references/next-milestone.md#deferred-2d-improvements) for follow-up work.
 
 ### Use the agent skill
 
