@@ -1,0 +1,10 @@
+{
+  "provenance": "Manual front-view landmark transcription from the user's displayed four-head skeleton diagram. The color segmentation diagram guided part boundaries. Depth was authored in Blender design coordinates.",
+  "canvas": [1024, 1536],
+  "spine": [[512, 940], [512, 776], [512, 647], [512, 600], [512, 551], [512, 365]],
+  "right_arm": [[465, 600], [402, 624], [337, 785], [270, 890], [224, 966]],
+  "left_arm": [[559, 600], [622, 624], [687, 785], [754, 890], [800, 966]],
+  "right_leg": [[445, 956], [434, 1140], [408, 1385], [410, 1476]],
+  "left_leg": [[579, 956], [590, 1140], [616, 1385], [614, 1476]],
+  "tuft": [[511, 113], [485, 65], [526, 48], [570, 36]]
+}

@@ -70,7 +70,7 @@ def make_video(root, viewer, voice):
             start = chapter["start"]
             for path in frames[start:start+chapter["count"]]:
                 render = load(path)
-                if chapter["id"] not in ("blink","speech") and clipped(render):
+                if chapter["id"] not in ("blink","speech","grip","cowlick") and clipped(render):
                     raise ValueError(f"Clipped full-body video frame: {path.name}")
                 body = background(render)
                 canvas = Image.new("RGB",(body.width,body.height+48),"#243247")
@@ -118,6 +118,10 @@ def review(root, original, paper=None, previous=None, voice=None):
     contact_sheet([("Neutral",renders["face-open"])] +
                   [(name,load(root/f"viseme-{name}.png")) for name in viseme_names],
                   root/"visemes.png",columns=3)
+    if (root/"grip.png").exists():
+        contact_sheet([(caption,load(root/(name+".png"))) for caption,name in (
+            ("Open hand","open-hand"),("Bent fingers","grip"),("Face","face-open"),("Tuft bend","cowlick")
+        )],root/"detail-motion.png",columns=2)
     sizes = {}
     for name,image in renders.items():
         box = bounds(image)
@@ -135,7 +139,7 @@ def review(root, original, paper=None, previous=None, voice=None):
     write_json(root/"report.json",{"front_to_original":compare(reference,front),
         "views":sizes,"side_to_front_width_ratio":side_ratio,"viewer":viewer,"decoded_frames":count,
         "full_body_frames_unclipped":sum(chapter["count"] for chapter in viewer["chapters"]
-                                        if chapter["id"] not in ("blink","speech")),
+                                        if chapter["id"] not in ("blink","speech","grip","cowlick")),
         "audio":audio, "previous_front_to_original":compare(reference,aligned(load(previous))) if previous else None})
 
 

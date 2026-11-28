@@ -35,6 +35,7 @@ try {
   });
   const controls = ["head", ...["left","right"].flatMap(side =>
     ["UpperArm","LowerArm","UpperLeg","LowerLeg","Hand","Foot"].map(suffix => side+suffix))];
+  controls.push(...(manifest.finger_bones ?? []));
   const bones = Object.fromEntries(controls.map(name => [name,vrm.humanoid.getNormalizedBoneNode(name)]));
   if (controls.some(name => !bones[name])) throw new Error("Missing humanoid control");
   const neutral = {};
@@ -52,11 +53,23 @@ try {
       scene.updateMatrixWorld(true);
     }
   }
+  const tuft = Object.fromEntries(["hair_tuft","hair_tuft_mid","hair_tuft_tip"].map(name =>
+    [name,vrm.scene.getObjectByName(name)]));
+  const restHair = Object.fromEntries(Object.entries(tuft).filter(([,node]) => node)
+    .map(([name,node]) => [name,node.quaternion.clone()]));
+  const hairAxis = new THREE.Vector3(1,0,0);
+  const rotation = new THREE.Quaternion();
+  const grip = Object.fromEntries((manifest.finger_bones ?? []).filter(name=>name.startsWith("right"))
+    .map(name=>[name,name.endsWith("Distal") ? [-.57,-.24,0] : [-.91,-.38,0]]));
   const visemes = ["aa","ih","ou","ee","oh"];
   function update(state = {}) {
     for (const name of controls) {
       const [x,y,z] = state.angles?.[name] ?? [0,0,0];
       bones[name].rotation.set(x,y,(neutral[name] ?? 0)+z,"ZYX");
+    }
+    for (const [name,rest] of Object.entries(restHair)) {
+      rotation.setFromAxisAngle(hairAxis,state.hair?.[name] ?? 0);
+      tuft[name].quaternion.copy(rest).multiply(rotation);
     }
     vrm.expressionManager.setValue("blink",state.blink ?? 0);
     for (const name of visemes) vrm.expressionManager.setValue(name,Number(name === state.viseme));
@@ -67,11 +80,15 @@ try {
   function draw(state = {}) {
     update(state);
     const azimuth = (state.azimuth ?? 0)%360 * Math.PI/180;
-    const center = state.face ? 1.28 : .81;
-    camera.zoom = state.face ? 2.55 : 1;
+    const center = new THREE.Vector3(0,state.face ? 1.28 : .81,0);
+    if (state.focus) {
+      bones[state.focus].getWorldPosition(center);
+      center.y -= .024;
+    }
+    camera.zoom = state.focus ? 6.6 : state.face ? 2.55 : 1;
     camera.updateProjectionMatrix();
-    camera.position.set(3*Math.sin(azimuth),center+.04,3*Math.cos(azimuth));
-    camera.lookAt(0,center,0);
+    camera.position.copy(center).add(new THREE.Vector3(3*Math.sin(azimuth),.04,3*Math.cos(azimuth)));
+    camera.lookAt(center);
     renderer.render(scene,camera);
     return renderer.domElement.toDataURL("image/png").split(",")[1];
   }
@@ -83,6 +100,14 @@ try {
     ["knee","Leg left",{azimuth:65,angles:{leftLowerLeg:[1.24,0,0]}}],
     ["head-turn","Head",{angles:{head:[0,.52,0]}}],
   ];
+  if (manifest.finger_bones?.length) {
+    if (Object.keys(restHair).length !== 3) throw new Error("Missing one of the three tuft bones");
+    probes.push(
+      ["grip","Finger rightIndex",{azimuth:-56,focus:"rightHand",angles:grip}],
+      ["wrist","Arm right",{azimuth:-30,focus:"rightHand",angles:{rightHand:[-.60,0,.25]}}],
+      ["cowlick","Cowlick",{face:true,hair:{hair_tuft_mid:.26,hair_tuft_tip:.35}}],
+    );
+  }
   const sample = mesh => {
     const positions = mesh.geometry.attributes.position;
     return Array.from({length:positions.count},(_,i) => {
@@ -95,17 +120,25 @@ try {
   for (const [id,name,pose,baselineAngles] of probes) {
     const mesh = meshes.get(manifest.mesh_indices[name]);
     if (!mesh) throw new Error(`Could not locate skinned probe ${name}`);
-    const baseline = {azimuth:pose.azimuth, angles:baselineAngles};
+    const baseline = {azimuth:pose.azimuth, face:pose.face, focus:pose.focus, angles:baselineAngles};
     const before = draw(baseline);
     const rest = sample(mesh);
     const after = draw(pose);
     const movement = maxMovement(rest,sample(mesh));
     update(baseline);
     const reset = maxMovement(rest,sample(mesh));
-    if (movement < .025 || reset > .00001 || before === after) {
+    const minimum = ["grip","cowlick","wrist"].includes(id) ? .003 : .025;
+    if (movement < minimum || reset > .00001 || before === after) {
       throw new Error(`Skin probe ${id} failed: movement=${movement}, reset=${reset}`);
     }
     measurements[id] = { maxSkinnedVertexMovementM:movement, resetErrorM:reset };
+  }
+  if (manifest.finger_bones?.length) {
+    const hand = bones.rightHand.getWorldPosition(new THREE.Vector3());
+    update({angles:grip});
+    if (hand.distanceTo(bones.rightHand.getWorldPosition(new THREE.Vector3())) > 1e-6)
+      throw new Error("Finger motion moved the wrist anchor");
+    update();
   }
   const open = draw({face:true});
   const blink = draw({face:true,blink:1});
@@ -131,10 +164,11 @@ try {
   window.stylizedPoses = Object.fromEntries([
     ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["back",{azimuth:180}],
     ["face-open",{face:true}],["blink",{face:true,blink:1}],
+    ...(manifest.finger_bones?.length ? [["open-hand",{azimuth:-56,focus:"rightHand"}]] : []),
     ...visemes.map(viseme => [`viseme-${viseme}`,{face:true,viseme}]), ...probes.map(([id,,pose]) => [id,pose]),
   ]);
   window.paperStatus = {
-    ready:true, measurements, blinkBinds, visemeBinds, skinnedMeshes:meshes.size,
+    ready:true, measurements, fingerBones:manifest.finger_bones?.length ?? 0, blinkBinds, visemeBinds, skinnedMeshes:meshes.size,
     renderer:renderer.getContext().getParameter(
       renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL),
     independentViewer:"three-vrm 3.6.0 / three.js 0.180.0",

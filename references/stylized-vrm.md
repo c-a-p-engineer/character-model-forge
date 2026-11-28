@@ -56,3 +56,24 @@ The revised frontal silhouette uses tapered bangs and an outer lash tip, with a 
 The independent viewer checks that each of `aa`, `ih`, `ou`, `ee` and `oh` activates three morph bindings, yields a distinct render and returns to neutral. The speech chapter uses the same phoneme lookup as the Paper VRM player. It records the mouth selected for each frame and requires all five vowels and neutral frames before and after speech. Phonemes select one vowel at a time.
 
 FFmpeg adds the source WAV at the video frame clock's 10-second mark and writes a credited AAC track. The first sustained voice energy in the decoded track is checked against the source onset plus that offset. Both the expected and decoded onsets measured 10.20 s in the rendered demo. The voiced demo is 278 frames at 18 fps, about 15.4 seconds, including 150 unclipped full-body frames. VOICEVOX:ずんだもん appears on the speech chapter. [Voice usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)
+
+## Four-head detail pass from the front diagrams
+
+The user's color-coded part diagram identifies the sleeves, elbows, wrists, knees, feet, hair and neck. The displayed skeleton supplied the new front-view joint anchors. The [detail guide](../examples/fixtures/blonde-red-eyes/rig-4heads-detail.json) records the visually transcribed landmarks in the diagram's 1024 × 1536 coordinate system. The original fixture PNG supplies the appearance reference. Depth, the backs of the shoes and hair, and the positions of individual knuckles are reconstructed design choices. The original pasted diagram files remain pending.
+
+The rig now maps both shoulder controls and all 30 standard VRM finger joints. The hands have separate skinned finger volumes. The wrist and ankle blend to their distal controls. The sleeve opening is a closed mesh with inner and outer walls and a finished rim. The rear hair and nape lining have separate volumes, and three weighted joints move the cowlick. The viewer explicitly poses the hair joints for the motion check.
+
+Replay the current build with an earlier front render supplied for comparison.
+
+```bash
+addon=output/paper-addons/VRM_Addon_for_Blender-4_10_5.zip
+bash scripts/run_stylized_vrm.sh "$addon" output/stylized-four-head-detail \
+  --previous-front output/stylized-voicevox/front.png \
+  --voice output/narrated-suite-voice
+```
+
+The same runner emits the VRM, editable Blender file, full-body angle and pose sheet, prior/current front comparison, hand and hair close-ups, and a voiced movement video. In the independent viewer, finger flexion displaces skinned vertices with a stationary wrist anchor. The wrist probe displaces the distal arm even with the forearm held still. The hair test drives the middle and tip joints and checks that vertices return to neutral. Blink and the five vowel expressions are included in the same validation pass.
+
+The next review should compare the profile and nape against side and rear drawings, if available, and inspect finger-to-palm contact at deeper flexion. Dynamic hair physics and whole-mesh collision checks are open.
+
+The final file has 49 humanoid assignments, 65,848 triangles and a size of 1.79 MB. The aligned frontal silhouette improved from 0.860 to 0.869 IoU against the source. The right index mesh moved by up to 28 mm in the finger pose and the distal arm moved by up to 13 mm in the independent wrist test. The cowlick moved by up to 58 mm. All sampled meshes returned to their neutral positions. Khronos glTF Validator reported zero errors and warnings, and the VRM 1.0 extension validated against the published schema. The 18.22 s video decoded all 328 frames, with no clipping in the 150 full-body frames. The decoded VOICEVOX onset measured 12.98 s.

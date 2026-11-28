@@ -81,6 +81,14 @@ async function renderStylized(status) {
         angles:influence(poses[id], Math.sin(Math.PI*p)**2) })]),
     ["blink","まばたき",24,p => ({ face:true,blink:Math.max(0,Math.sin(4*Math.PI*p))**8 })],
   ];
+  if (poses.grip) {
+    phases.push(
+      ["grip","指の開閉",26,p => ({ ...poses.grip,angles:influence(poses.grip,Math.sin(Math.PI*p)**2) })],
+      ["cowlick","アホ毛の動き",24,p => ({ face:true,hair:{
+        hair_tuft_mid:.26*Math.sin(2*Math.PI*p),hair_tuft_tip:.35*Math.sin(2*Math.PI*p-.25),
+      } })],
+    );
+  }
   const frames = join(out,"frames");
   await mkdir(frames);
   const chapters = [];

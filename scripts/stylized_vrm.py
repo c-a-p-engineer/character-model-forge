@@ -14,6 +14,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_vrm import ADDON, REQUIRED, skeleton
 from rig import Renderer, write_json
+from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
 GUIDE_HEIGHT = 650
@@ -71,13 +72,20 @@ def interpolate(rows):
 
 
 class Model:
+    guide_width = GUIDE_WIDTH
+    guide_height = GUIDE_HEIGHT
+    material = staticmethod(material)
+
     def __init__(self, renderer, rig, world):
         self.renderer = renderer
         self.rig = rig
         self.world = world
         self.sx = renderer.rig["canvas"][0] / GUIDE_WIDTH
         self.sy = renderer.rig["canvas"][1] / GUIDE_HEIGHT
-        self.pivots = {bone.name: self.guide(bone.head_local) for bone in rig.data.bones}
+        self.refresh_pivots()
+
+    def refresh_pivots(self):
+        self.pivots = {bone.name: self.guide(bone.head_local) for bone in self.rig.data.bones}
 
     def point(self, point):
         x, y, depth = point
@@ -291,6 +299,10 @@ def build_head(model):
                               (62,165,37,9,14),(49,192,40,.5,.5)],"gold")
         lock("Rear locks",[(27,76,-60,12,11),(48,110,-68,16,13),(64,154,-68,18,13),
                            (65,188,-62,15,14),(52,221,-53,5,6),(43,228,-48,.4,.6)],"hair")
+        lock("Nape inner lock",[(24,159,-60,13,12),(32,189,-67,15,10),
+             (44,213,-63,12,9),(49,228,-52,.4,.5)],"underHair")
+        lock("Back surface lock",[(13,66,-48,6,7),(25,108,-79,13,9),(35,148,-86,16,8),
+             (43,179,-82,14,9),(38,215,-68,10,7),(31,229,-52,.5,.6)],"gold")
         lock("Rear side lock",[(74,120,-40,10,13),(85,153,-47,11,13),(83,185,-49,11,12),
                                (69,220,-45,5,7),(63,223,-43,.45,.55)],"hairShade")
         lock("Outer bang",[(12,63,17,7,8),(27,80,37,13,12),(34,105,55,13,10),
@@ -305,9 +317,16 @@ def build_head(model):
         [(218,98,68,.3,.4),(219,104,73,3,.8),(219,110,74,.35,.4)],
     )):
         model.tube(f"Bang highlight {index}",path,"hairLight",head,12)
-    model.tube("Cowlick",[(211,51,9,7,10),(207,34,11,8,9),(203,19,11,9,9),
-                          (211,10,10,8,8),(229,7,8,6,6),(245,15,7,3,3),(251,24,6,.3,.3)],
-               "gold",lambda p: weights("hair_tuft"),24)
+    root = model.pivots["hair_tuft"]
+    def tuft_skin(point):
+        p = Vector(point)
+        blend_out = smooth(25,37,p.x-root.x)
+        blend_mid = smooth(8,27,root.y-p.y)
+        return (("hair_tuft",(1-blend_mid)*(1-blend_out)),
+                ("hair_tuft_mid",blend_mid*(1-blend_out)),("hair_tuft_tip",blend_out))
+    model.tube("Cowlick",[(215,48,13,7,10),(207,34,13,8,9),(204,23,12,9,8),
+                          (213,15,11,7,7),(227,13,10,5.5,5),(243,16,9,3,3),(254,22,9,.3,.3)],
+               "gold",tuft_skin,24)
 
 
 def build_body(model):
@@ -356,26 +375,22 @@ def build_body(model):
             return at
 
         first = side+"UpperArm"
-        sleeve_end = arm.lerp(elbow,.52)
         sleeve_axis = (elbow-arm).normalized()
         sleeve_skin = transition(arm.lerp(elbow,.12), sleeve_axis, 17, "chest", first)
-        model.tube("Sleeve "+side,points([(arm.lerp(elbow,-.42),14,17),(arm,24,27),
-            (arm.lerp(elbow,.29),23,25),(sleeve_end,21,23),(arm.lerp(elbow,.55),19,21)]),
-            "shirt",sleeve_skin,24)
-        model.tube("Sleeve hem "+side,points([(arm.lerp(elbow,.48),21.3,23.3),
-            (sleeve_end,21.5,23.5),(arm.lerp(elbow,.55),19.2,21.2)]),"rib",sleeve_skin,24)
+        sleeve_opening(model,side,arm,elbow,sleeve_skin)
+        def with_distal(primary, pivot, axis, extent, distal):
+            def skin(point):
+                amount = smooth(-extent,extent,(Vector(point)-pivot).dot(axis))
+                return (*((bone,weight*(1-amount)) for bone,weight in primary(point)),(distal,amount))
+            return skin
+
         lower_skin = transition(elbow,(wrist-arm).normalized(),19,first,side+"LowerArm")
+        arm_skin = with_distal(lower_skin,wrist,(wrist-elbow).normalized(),9,side+"Hand")
         model.tube("Arm "+side,points([(arm.lerp(elbow,-.12),17,18),(arm.lerp(elbow,.38),16,16),
             (elbow.lerp(arm,.25),12,12),(elbow,10.5,10.6),(elbow.lerp(wrist,.27),10.5,10),
             (elbow.lerp(wrist,.65),8.2,7.7),(wrist,6.4,6.5),(wrist+(wrist-elbow)*.14,5.7,5.8)]),
-            "skin",lower_skin,24)
-        hand_center=wrist+(wrist-elbow)*.26
-        model.tube("Palm "+side,points([(wrist,5.8,5.6),(hand_center,10,6.8),
-            (wrist+(wrist-elbow)*.47,7.4,4.7),(wrist+(wrist-elbow)*.62,2,2.8)]),
-            "skin",lambda p: weights(side+"Hand"))
-        thumb=hand_center+Vector((-sign*7,3,1))
-        model.tube("Thumb "+side,points([(hand_center,5,4.4),(thumb,4.4,3.8),
-            (thumb+Vector((-sign*3,9,1)),2.3,2.5)]),"skin",lambda p: weights(side+"Hand"))
+            "skin",arm_skin,24)
+        build_hand(model,side,wrist,elbow)
 
         model.lathe("Shorts "+side,[(hip.x,389,0,25,28),(hip.x,402,0,30,33),
             (hip.x+sign*3,428,1,31,31),(hip.x+sign*3,437,2,28,26)],"shorts",
@@ -384,10 +399,11 @@ def build_body(model):
             (hip.x+sign*3,437,2,29.1,27.7),(hip.x+sign*3,439,2,28.3,26.5)],
             "trim",lambda p: weights(side+"UpperLeg"))
         leg_skin = transition(knee,(ankle-hip).normalized(),22,side+"UpperLeg",side+"LowerLeg")
+        ankle_skin = with_distal(leg_skin,ankle,(ankle-knee).normalized(),10,side+"Foot")
         model.tube("Leg "+side,points([(hip.lerp(knee,-.16),25,23),(hip.lerp(knee,.24),24,22),
             (knee.lerp(hip,.30),18,19),(knee,14.8,16),(knee.lerp(ankle,.27),17,17),
             (knee.lerp(ankle,.57),15,15),(ankle,11.5,11.5),(ankle+(ankle-knee)*.23,11,11)]),
-            "skin",leg_skin,24)
+            "skin",ankle_skin,24)
         foot=side+"Foot"
         x=ankle.x
         model.ball("Shoe sole "+side,(x,633,12),(28,13,46),"sole",foot)
@@ -395,6 +411,9 @@ def build_body(model):
         for u,d in ((-10,38),(0,38),(10,38),(-8,48),(4,49)):
             y=617-24*sqrt(1-(u/27)**2-((d-15)/44)**2)
             model.ball(f"Vent {side} {u} {d}",(x+u,y-.35,d),(2.25,1.25,2.9),"hole",foot)
+        model.tube("Heel strap "+side,[(x-25,610,-1,3.3,2.1),(x-23,606,-16,3.7,2.4),
+            (x-15,604,-24,4,2.4),(x,605,-28,4.3,2.3),(x+15,604,-24,4,2.4),
+            (x+23,606,-16,3.7,2.4),(x+25,610,-1,3.3,2.1)],"shoe",lambda p: weights(foot),12)
         model.ball("Heel strap hinge "+side,(x+sign*24,610,-1),(5,6,5),"rib",foot)
 
 
@@ -407,6 +426,10 @@ def inspect_vrm(path):
     vrm = gltf["extensions"]["VRMC_vrm"]
     bones = vrm["humanoid"]["humanBones"]
     presets = vrm["expressions"]["preset"]
+    finger_bones = [side+digit+suffix for side in ("left","right")
+                    for digit,(suffixes,*_) in FINGERS.items() for suffix in suffixes]
+    if not set(finger_bones) <= bones.keys():
+        raise ValueError("Digit humanoid mappings did not survive export")
     expressions = {name:presets[name]["morphTargetBinds"] for name in ("blink",*VISEMES)}
     binds = [bind for group in expressions.values() for bind in group]
     if vrm["specVersion"] != "1.0" or not REQUIRED <= bones.keys() or not all(expressions.values()):
@@ -424,7 +447,7 @@ def inspect_vrm(path):
             triangles += gltf["accessors"][part["indices"]]["count"]//3
     return {"vrm_version":"1.0","humanoid_bones":sorted(bones),"blink_bind_count":len(expressions["blink"]),
             "expression_bind_counts":{name:len(group) for name,group in expressions.items()},
-            "meshes":len(gltf["meshes"]),"triangles":triangles,"bytes":len(data),
+            "finger_bones":finger_bones,"meshes":len(gltf["meshes"]),"triangles":triangles,"bytes":len(data),
             "mesh_indices":{mesh["name"]:i for i,mesh in enumerate(gltf["meshes"])}}
 
 
@@ -446,6 +469,8 @@ def main():
     vrm = rig.data.vrm_addon_extension.vrm1
     vrm.meta.vrm_name = "Blonde red eyes — Stylized 3D"
     model = Model(renderer,rig,world)
+    detail = json.loads((Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes/rig-4heads-detail.json").read_text())
+    transcription(model,detail)
     build_head(model)
     build_body(model)
     path = args.output.resolve()
@@ -460,7 +485,7 @@ def main():
     if result != {"FINISHED"} or not vrm_file.is_file():
         raise RuntimeError(f"VRM export failed: {result}")
     write_json(path/"stylized-export.json",inspect_vrm(vrm_file) | {
-        "reference_joints":joints,"source":renderer.rig["source"],
+        "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
     })
 
