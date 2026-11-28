@@ -61,6 +61,10 @@ The mission emits `billboard.png`, `billboard.json`, `comparison.png`, and `repo
 
 The [guide template](templates/guide-v1.json), [rigging notes](references/rigging.md), [quality gates](references/quality.md), and [dependency audit](references/dependencies.md) describe reuse and operating limits.
 
+### Full-body regression with speech
+
+Use the [motion suite](references/motion-suite.md) to render idle, blinking, tuft sway, left and right hand waves, knee and ankle motion, then timed speech. The runner checks each frame and produces one audio-enabled MP4.
+
 ### Use the agent skill
 
 Place or link this checkout as `~/.agents/skills/character-model-forge` for Codex, or open [SKILL.md](SKILL.md) from the checkout. Keep the supporting directories beside it. For a new illustration, record its source and annotate ownership, pivots, joint reconstruction and expression masks as a separate JSON guide.

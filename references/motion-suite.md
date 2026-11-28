@@ -1,0 +1,30 @@
+# Full-body motion and speech regression suite
+
+The [four-head suite configuration](../examples/fixtures/blonde-red-eyes/motion-suite.json) is a reusable list of named segments. The whole character stays in frame throughout. Tests cover idle and head tilt, two blinks, sway of the top hair tuft, screen-left and screen-right hand waves, alternating knee and ankle motion, and a final spoken lip-sync segment.
+
+## Run on Codex Cloud
+
+Use the tested Python and FFmpeg versions in [the setup guide](../README.md). Install Noto Sans CJK or set `--font` to a local Japanese font. Use new output directories for each run.
+
+To synthesize the sample, use a Python environment with the [official VOICEVOX Core 0.17.1 wheel](https://github.com/VOICEVOX/voicevox_core/releases/tag/0.17.1). Set these paths to the official CPU ONNX Runtime 1.17.3 library, the Open JTalk 1.11 dictionary directory and the [official 0.vvm talk model](https://github.com/VOICEVOX/voicevox_vvm/releases/tag/0.17.1). The test used Debian's Open JTalk NAIST dictionary package 1.11-5. The variables below point to those local files. Synthesis is CPU-only and local.
+
+```bash
+"$voicevox_python" scripts/voicevox_sample.py \
+  "$voicevox_onnx_library" "$open_jtalk_dictionary" "$voicevox_model" output/suite-voice
+
+/usr/bin/python3 scripts/motion_suite.py \
+  examples/fixtures/blonde-red-eyes/rig-4heads.json \
+  examples/fixtures/blonde-red-eyes/motion-suite.json \
+  output/suite-voice/zundamon.wav output/suite-voice/zundamon-timing.json \
+  output/full-body-suite
+```
+
+An existing PCM WAV and matching phoneme JSON can be supplied directly. The timing file specifies `text`, `credit`, `duration_seconds`, and `phonemes` with `phoneme`, `start` and `end` in seconds relative to the audio. Voice credit is drawn in the speech segment. The bundled configuration uses VOICEVOX:ずんだもん, normal style ID 3. [Audio usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)
+
+## Add a motion case
+
+Add a unique scene ID, label, duration and ordered keyframes. Use `angles` for rig parts and 0–1 values for `blink` and `mouth`. Unspecified controls are released to neutral at that key. Keep the `speech` case last and give it a lead and tail in seconds. The runner aligns the PCM offset and phoneme timeline on the same frame clock. The current model uses one open shape and one closed shape.
+
+The runner rebuilds the editable model, compares neutral appearance, and measures joint loss, stray components and clipping on every frame. Each requested control must cause a visible rendered difference at its sampled peak. Passing cases end in a verified `motion-suite.mp4` with decoded H.264 and AAC streams. See `poses.png` for representative stills and `report.json` for per-scene timings and results.
+
+Hair motion is currently limited to the individually rigged top tuft. Bangs and side hair follow the head. The foot test exercises alternating bends in place. Full gait and audio-driven viseme shapes can be added as separate cases once supported. The original PNG remains immutable.

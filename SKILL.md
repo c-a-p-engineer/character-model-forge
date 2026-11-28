@@ -13,3 +13,5 @@ description: Generate and validate an editable character model from a reference 
 6. Change one class of parameters at a time and write to a new directory. Keep the best valid run. As a starting budget, allow three focused annotation retries after the first candidate and stop once the intended motion passes both scored and visual gates. Record unsupported criteria, output paths, dependencies and the regeneration command.
 
 The implemented renderer supports 2D forward kinematics for rigged PNGs. Confirm the required file format and motion before selecting experimental backends. Details and verified scope are in [README.md](README.md).
+
+For a speech deliverable, run the [full-body motion suite](references/motion-suite.md). It validates visible control changes and packages the final voice and motion checks in one MP4.
