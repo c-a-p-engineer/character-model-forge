@@ -14,6 +14,8 @@ Use each PNG as an immutable reference. Inspect its actual alpha channel and sil
 
 ## Four-head dataset
 
+The four-head set includes the [front](blonde-red-eyes-4heads.png), [side](blonde-red-eyes-4heads-side.png), and [rear](blonde-red-eyes-4heads-back.png) illustrations. The two supplemental views preserve the original 1024 × 1536 PNGs supplied in `four-head-side-back.zip`. Their alignment and projection remain unverified. Check pose and landmarks before using them for mesh fitting.
+
 The four-head dataset pairs the [front illustration](blonde-red-eyes-4heads.png) with its [part and joint guide](rig-4heads.json). The [3D detail landmarks](rig-4heads-detail.json) were transcribed visually from the displayed skeleton. The original color-coded part map and skeleton PNGs remain pending.
 
 See [manifest.json](manifest.json) for source provenance and Git blob identifiers. These images were uploaded by the repository owner for testing. No additional asset license is asserted here; see the repository's license policy before redistribution outside its intended use.

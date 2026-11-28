@@ -18,7 +18,24 @@
       "target_heads": 4,
       "role": "primary",
       "git_blob_sha1": "b47ded7fc6f039f641012353fa10bef7a5c0b51a",
-      "size_bytes": 1426011
+      "size_bytes": 1426011,
+      "supplemental_views": {
+        "source_archive": "four-head-side-back.zip",
+        "views": {
+          "side": {
+            "file": "blonde-red-eyes-4heads-side.png",
+            "archive_member": "1000018444.png",
+            "git_blob_sha1": "3ebdf813342b0b474ebbac158c008e7626666058",
+            "size_bytes": 1212283
+          },
+          "rear": {
+            "file": "blonde-red-eyes-4heads-back.png",
+            "archive_member": "1000018443.png",
+            "git_blob_sha1": "b18aa0c7f07dcc9e1ade7bb9942640d2b6c2f4b3",
+            "size_bytes": 1449788
+          }
+        }
+      }
     },
     {
       "id": "blonde-red-eyes-6heads",
