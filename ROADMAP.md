@@ -46,6 +46,8 @@ Acceptance: demonstrate a measurable improvement over an initial candidate while
 
 The first mission checks whole-image similarity, joint coverage, stray components and clipping. The subsequent proportions check exercises the same motion suite on two-, four-, and six-head fixtures with separate guides. Region-level metrics and additional hairstyles and clothing remain open.
 
+The next implementation is local wrist deformation and a close-up comparison of the same hand-wave frames. The [saved baseline](references/baseline.md) defines the reproducible inputs and acceptance gates.
+
 ## v0.4 — Paper VRM
 
 - [ ] Generate flat textured meshes with a VRM-compatible humanoid skeleton using headless Blender or another suitable backend.
