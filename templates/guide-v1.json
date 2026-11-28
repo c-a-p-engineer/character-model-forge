@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "replace_me",
+  "source": "replace_me.png",
+  "git_blob_sha1": "replace with git hash-object",
+  "coordinates": [1024, 1536],
+  "base": "torso",
+  "parts": [
+    {"id": "torso", "parent": null, "pivot": [512, 820], "z": 0},
+    {
+      "id": "head", "parent": "torso", "pivot": [512, 590], "z": 10,
+      "polygon": [[0, 0], [1024, 0], [1024, 590], [0, 590]],
+      "joint": {"radius": [24, 19], "sample": [512, 580], "probe": 10}
+    }
+  ],
+  "face": {
+    "part": "head",
+    "blink": [
+      {"mask": [[360, 370], [440, 370], [440, 410], [360, 410]],
+        "sample": [420, 423], "stroke": [[364, 392], [400, 403], [436, 392]]},
+      {"mask": [[584, 370], [664, 370], [664, 410], [584, 410]],
+        "sample": [602, 423], "stroke": [[588, 392], [624, 403], [660, 392]]}
+    ],
+    "mouth": {"mask": [[480, 445], [544, 445], [544, 485], [480, 485]],
+      "sample": [470, 459], "oval": [494, 451, 530, 480]}
+  },
+  "poses": [{"id": "neutral"}, {"id": "tilt", "angles": {"head": 8}},
+    {"id": "blink", "blink": 1}, {"id": "talk", "mouth": 1}]
+}

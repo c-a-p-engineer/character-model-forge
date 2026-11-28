@@ -6,7 +6,7 @@ An AI agent skill and toolkit for turning reference illustrations into rigged 2D
 
 ## Status
 
-Early planning / pre-alpha. The roadmap is defined; the generation pipeline and installable skill are not implemented yet.
+The first milestone runs in a headless Codex Cloud CPU environment. It builds a transparent billboard and an editable layered PNG rig for the four-head fixture, then renders, evaluates and compares two candidates. The [validation record](references/four-head-qa.md) documents the tested motion range and results.
 
 ## Goals
 
@@ -17,20 +17,20 @@ Early planning / pre-alpha. The roadmap is defined; the generation pipeline and 
 - Keep external dependencies replaceable, pinned, and reproducible.
 - Support agents such as Codex, Claude Code, and ChatGPT where their tools permit execution.
 
-## Planned model types
+## Backends
 
 | Model | Intended use |
 | --- | --- |
-| Billboard / PNG cutout | Simple motion and faithful appearance |
-| Paper rig / SVG rig | Articulated 2D animation |
+| Billboard / PNG cutout | Implemented. Static neutral asset tested on the four-head fixture. |
+| Layered PNG paper rig | Implemented and tested for guided 2D forward kinematics. SVG export is planned. |
 | Mesh rig | Live2D-style facial and body deformation |
 | Layered / relief / multi-view sprite | 2.5D depth and limited view changes |
 | Paper VRM | Flat textured geometry with a humanoid rig |
 | Stylized / full 3D VRM | Volumetric characters and motion reuse |
 
-These are planned targets, not currently supported features. Paper VRM is a project term, not a separate VRM standard.
+Mesh, 2.5D and VRM are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.
 
-## Planned workflow
+## Workflow
 
 1. Analyze the reference image and define character features.
 2. Segment or reconstruct parts, recording inferred and occluded regions.
@@ -43,11 +43,31 @@ These are planned targets, not currently supported features. Paper VRM is a proj
 
 See [ROADMAP.md](ROADMAP.md) for milestones and acceptance criteria, and [AGENTS.md](AGENTS.md) for agent development guidelines.
 
-Candidate tools include Python, OpenCV, Pillow, Blender, PixiJS, and VRM tooling. No external GPU service or proprietary editor is required for the initial target.
+### Reproduce the initial mission
+
+The tested Cloud image already provides Python 3.13.5 with Pillow 11.1.0 at `/usr/bin/python3`, and FFmpeg/ffprobe 7.1.5 with libx264. On a separate Linux setup, prepare a Python environment using `python -m pip install -r requirements.txt` and install the matching OS tools. Use a new output directory for each build.
+
+```bash
+/usr/bin/python3 scripts/forge.py mission \
+  examples/fixtures/blonde-red-eyes/rig-4heads.json output/four-heads
+PYTHONPATH=scripts /usr/bin/python3 -m unittest discover -s tests -v
+```
+
+The mission emits `billboard.png`, `billboard.json`, `comparison.png`, and `report.json`. The selected candidate directory contains `rig.json`, independent `parts/*.png`, transparent poses and the verified `motion.mp4`. The rejected or lower-ranked candidate stays alongside it with its own pose sheet and report. To render a pose from the portable rig directory without the source PNG, run:
+
+```bash
+/usr/bin/python3 scripts/forge.py render output/four-heads/bridged output/review-wave.png --pose wave
+```
+
+The [guide template](templates/guide-v1.json), [rigging notes](references/rigging.md), [quality gates](references/quality.md), and [dependency audit](references/dependencies.md) describe reuse and operating limits.
+
+### Use the agent skill
+
+Place or link this checkout as `~/.agents/skills/character-model-forge` for Codex, or open [SKILL.md](SKILL.md) from the checkout. Keep the supporting directories beside it. For a new illustration, record its source and annotate ownership, pivots, joint reconstruction and expression masks as a separate JSON guide.
 
 ## Reference fixtures
 
-The [blonde/red-eyes reference set](examples/fixtures/blonde-red-eyes/README.md) contains three original PNGs with intended 2-, 4-, and 6-head proportions. Start with the four-head fixture, then test the other two for generalization. See its [manifest](examples/fixtures/blonde-red-eyes/manifest.json) for provenance.
+The [blonde/red-eyes reference set](examples/fixtures/blonde-red-eyes/README.md) contains three original PNGs with intended 2-, 4-, and 6-head proportions. The first mission is verified on the four-head fixture. The other two are reserved for a future generalization pass. See its [manifest](examples/fixtures/blonde-red-eyes/manifest.json) for provenance.
 
 ## License
 

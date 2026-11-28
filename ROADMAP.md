@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Status: proposed milestones. All implementation milestones are open. Version numbers are targets, not release commitments.
+The four-head fixture now has verified v0.1 foundations and the first usable guided PNG rig. See the [four-head validation record](references/four-head-qa.md). Version numbers remain targets.
 
 ## Principles
 
@@ -13,11 +13,11 @@ Status: proposed milestones. All implementation milestones are open. Version num
 
 ## v0.1 — Foundations and static baseline
 
-- [ ] Create an installable agent skill (SKILL.md), references, scripts, schemas, examples and tests.
-- [ ] Define the reference-image manifest, coordinate conventions, character parts, landmarks, hierarchy, and provenance.
-- [ ] Implement CPU-only image loading, alpha-mask generation, cropping and compositing.
-- [ ] Add a reproducible command-line runner, deterministic rendering and environment checks.
-- [ ] Establish a synthetic or explicitly redistributable test fixture.
+- [x] Create an installable agent skill (SKILL.md), references, scripts, schemas, examples and tests.
+- [x] Define the reference-image manifest, coordinate conventions, character parts, landmarks, hierarchy, and provenance.
+- [x] Implement CPU-only image loading, alpha-mask generation, cropping and compositing.
+- [x] Add a reproducible command-line runner, deterministic rendering and environment checks.
+- [x] Establish a synthetic or explicitly redistributable test fixture.
 
 Acceptance: from a fixture, produce a transparent billboard model, reconstructed reference-pose image, manifest and run report using documented headless commands. Record runtime, peak memory where available, and dependencies.
 
@@ -25,22 +25,26 @@ Acceptance: from a fixture, produce a transparent billboard model, reconstructed
 
 - [ ] Extract head, hair, torso, limbs and face parts using guided masks and image processing.
 - [ ] Support layered PNGs, pivots, bone hierarchy, z-order, and simple forward/inverse kinematics.
-- [ ] Reconstruct missing overlap regions where necessary; flag uncertain content.
-- [ ] Implement blinking, mouth states, head tilt, arm gestures and simple leg motions.
-- [ ] Generate a preview/contact sheet and a short motion demo.
+- [x] Reconstruct missing overlap regions where necessary; flag uncertain content.
+- [x] Implement blinking, mouth states, head tilt, arm gestures and simple leg motions.
+- [x] Generate a preview/contact sheet and a short motion demo.
 
 Acceptance: neutral composite matches the reference within documented tolerances; prescribed motion tests produce no unacceptable gaps, clipping or disconnected joints. Save editable parts and rig data.
+
+In the verified fixture, hair is part of the head group, and the body rig uses forward kinematics. Independent hair and inverse kinematics remain open.
 
 ## v0.3 — Evaluation and iterative refinement
 
 - [ ] Measure aligned silhouette IoU, masked image similarity and region-level differences.
-- [ ] Add visual review for character identity, face, hair, costume, proportions and motion.
+- [x] Add visual review for character identity, face, hair, costume, proportions and motion.
 - [ ] Detect invalid assets, bad transforms, joint gaps, clipping and unstable deformation.
 - [ ] Implement a bounded render → evaluate → patch → rerender loop.
-- [ ] Retain candidate versions, scores, failure reasons and the best valid checkpoint.
+- [x] Retain candidate versions, scores, failure reasons and the best valid checkpoint.
 - [ ] Build regression cases covering varied poses, hairstyles and clothing.
 
 Acceptance: demonstrate a measurable improvement over an initial candidate while passing technical and motion gates. Stop at target quality, budget limit, plateau or repeated regression; return the best verified result even when the target is unmet. Do not optimize solely for a static image score.
+
+The first mission checks whole-image similarity, joint coverage, stray components and clipping. Region-level metrics and regression coverage on other proportions remain open.
 
 ## v0.4 — Paper VRM
 

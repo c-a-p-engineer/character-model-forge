@@ -1,0 +1,15 @@
+---
+name: character-model-forge
+description: Generate and validate an editable character model from a reference illustration. Use for CPU/headless character part extraction, layered PNG rigs, reference comparisons and bounded motion QA.
+---
+
+# Character Model Forge
+
+1. Read [ROADMAP.md](ROADMAP.md) for the evaluation rubric. Confirm the asset license and record the source hash. Inspect RGBA, framing, overlap, drawing order and the limits of the intended motion.
+2. Choose a backend based on the delivery format and motion. For a frontal illustration that must retain its line work, use the verified layered PNG backend. Use a single neutral billboard when articulation is dispensable.
+3. For a new fixture, read [the mask and rig guide](references/rigging.md). Copy [the configuration template](templates/guide-v1.json) next to the input PNG. Annotate ownership boundaries, pivots, source-color samples and representative poses. Put plausible hidden paint and expression overlays in separate assets.
+4. Run `python scripts/forge.py mission GUIDE NEW_OUTPUT_DIRECTORY`. This tries an unfilled cutout and a joint-bridged candidate, checks metrics, and retains the passing candidate with the lowest joint loss. Use the Pillow and CLI versions in [README.md](README.md).
+5. Open the comparison, pose sheets, and decoded demo frames. Inspect silhouette, seam contours, overlaps, face and clothing in motion. Reject a visually broken candidate even if the numbers pass. Use [quality checks](references/quality.md) to trace the defect to ownership, pivot, depth order or underpaint.
+6. Change one class of parameters at a time and write to a new directory. Keep the best valid run. As a starting budget, allow three focused annotation retries after the first candidate and stop once the intended motion passes both scored and visual gates. Record unsupported criteria, output paths, dependencies and the regeneration command.
+
+The implemented renderer supports 2D forward kinematics for rigged PNGs. Confirm the required file format and motion before selecting experimental backends. Details and verified scope are in [README.md](README.md).
