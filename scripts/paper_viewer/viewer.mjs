@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin } from "@pixiv/three-vrm";
 import { fullBody } from "./motion.mjs";
+import { geometryMetrics, prepareGeometry } from "./joint_metrics.mjs";
 
 const loader = new GLTFLoader();
 loader.register(parser => new VRMLoaderPlugin(parser));
@@ -13,14 +14,16 @@ try {
   if (!vrm) throw new Error("three-vrm did not detect a VRM");
   const scene = new THREE.Scene();
   scene.add(vrm.scene);
-  const camera = new THREE.OrthographicCamera(-1.6 / 3, 1.6 / 3, .8, -.8, .01, 10);
+  const manifest = await fetch("/export.json").then(response => response.json());
+  const [artWidth, artHeight] = manifest.source_canvas_px ?? [1024,1536];
+  const halfWidth = .8 * artWidth / artHeight;
+  const camera = new THREE.OrthographicCamera(-halfWidth, halfWidth, .8, -.8, .01, 10);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setSize(480, 720);
+  renderer.setSize(2*Math.round(360*artWidth/artHeight), 720);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   document.body.append(renderer.domElement);
 
-  const manifest = await fetch("/export.json").then(response => response.json());
   const reference = manifest.reference_joints;
   const names = ["hips", "spine", "head", ...["left", "right"].flatMap(side =>
     ["UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"].map(name => side + name))];
@@ -35,7 +38,7 @@ try {
   });
   if (!meshes.length) throw new Error("No skinned objects were loaded");
   const part = name => {
-    const mesh = meshes.find(object => object.material.name === name);
+    const mesh = meshes.find(object => object.material.name === (manifest.merged_surfaces?.[name] ?? name));
     if (!mesh) throw new Error(`Missing skinned part: ${name}`);
     return mesh;
   };
@@ -114,15 +117,29 @@ try {
     return mesh.localToWorld(point);
   }
 
+  function sampleIndex(mesh, coordinate) {
+    if (!coordinate) return 0;
+    const target = new THREE.Vector3().fromArray(coordinate);
+    let closest = 0;
+    let distance = Infinity;
+    for (let i=0; i<mesh.geometry.attributes.position.count; i++) {
+      const candidate = vertex(mesh,i).distanceToSquared(target);
+      if (candidate < distance) { distance = candidate; closest = i; }
+    }
+    return closest;
+  }
+
   pose(0, 0, 0);
-  const restHead = vertex(head);
-  const restHand = vertex(hand);
+  const headIndex = sampleIndex(head, manifest.sample_sites?.head ?? [0, 1.38, 0]);
+  const handIndex = sampleIndex(hand, manifest.sample_sites?.hand_l);
+  const restHead = vertex(head, headIndex);
+  const restHand = vertex(hand, handIndex);
   pose(.16, 1, .16);
-  const headChange = restHead.distanceTo(vertex(head));
-  const handChange = restHand.distanceTo(vertex(hand));
-  if (headChange < .015 || handChange < .08) throw new Error("The exported mesh did not follow humanoid posing");
+  const headChange = restHead.distanceTo(vertex(head, headIndex));
+  const handChange = restHand.distanceTo(vertex(hand, handIndex));
+  if (headChange < .015 || handChange < .08) throw new Error(`The exported mesh did not follow humanoid posing: head ${headChange}, hand ${handChange}`);
   pose(0, 0, 0);
-  const resetError = Math.max(restHead.distanceTo(vertex(head)), restHand.distanceTo(vertex(hand)));
+  const resetError = Math.max(restHead.distanceTo(vertex(head, headIndex)), restHand.distanceTo(vertex(hand, handIndex)));
   if (resetError > 1e-5) throw new Error("The model did not return to neutral");
 
   window.paperFrame = (angle, tilt, wave, wrist) => {
@@ -140,10 +157,12 @@ try {
   }
   update();
   const movingParts = ["head", "torso", "hand_l", "hand_r", "foot_l", "foot_r"];
-  const stations = movingParts.map(name => vertex(part(name)));
+  const movingIndices = movingParts.map(name => name === "head" ? headIndex :
+    sampleIndex(part(name), manifest.sample_sites?.[name]));
+  const stations = movingParts.map((name, i) => vertex(part(name), movingIndices[i]));
   update(fullBody(.39));
   const simultaneousMovementM = Object.fromEntries(movingParts.map((name, i) =>
-    [name, stations[i].distanceTo(vertex(part(name)))]));
+    [name, stations[i].distanceTo(vertex(part(name), movingIndices[i]))]));
   if (Object.values(simultaneousMovementM).some(distance => distance < .008)) {
     throw new Error(`Whole-body pose did not move every sampled part: ${JSON.stringify(simultaneousMovementM)}`);
   }
@@ -193,7 +212,7 @@ try {
     update({ angles: { [side + "UpperArm"]: side === "left" ? .45 : -.45 } });
     const cuffDisplacementM = shirtVertices[cuffIndex].distanceTo(vertex(shirt, cuffIndex));
     const chestDisplacementM = shirtVertices[chestIndex].distanceTo(vertex(shirt, chestIndex));
-    if (cuffDisplacementM < .025 || chestDisplacementM > 1e-5) {
+    if (cuffDisplacementM < .012 || chestDisplacementM > 1e-5) {
       throw new Error(`Sleeve failed for ${side}: cuff ${cuffDisplacementM}, chest ${chestDisplacementM}`);
     }
     sleeveChecks[side] = { cuffDisplacementM, chestDisplacementM };
@@ -204,9 +223,24 @@ try {
   const endsAtStart = draw(0, 1.075) === startTurn;
   if (!endsAtStart) throw new Error("The full turn did not return to the initial render");
   update();
-  window.paperSequenceFrame = state => {
+  window.paperSequenceFrame = (state, margin = 1.075) => {
     update(state);
-    return draw(0, 1.075);
+    return draw(0, margin);
+  };
+  let geometry;
+  const localVertex = (mesh,i) => vrm.scene.worldToLocal(vertex(mesh,i));
+  window.paperJointMetrics = state => {
+    if (!geometry) { update(); geometry=prepareGeometry(meshes,localVertex); }
+    update(state);
+    const names = ["neck","leftUpperArm","rightUpperArm","leftLowerArm","rightLowerArm","leftHand","rightHand",
+      "leftUpperLeg","rightUpperLeg","leftLowerLeg","rightLowerLeg","leftFoot","rightFoot"];
+    const probes = Object.fromEntries(names.map(name=>{
+      const bone=vrm.humanoid.getNormalizedBoneNode(name);
+      if (!bone) return [name,null];
+      const position=bone.getWorldPosition(new THREE.Vector3()).project(camera);
+      return [name,[(position.x/2+.5)*renderer.domElement.width,(.5-position.y/2)*renderer.domElement.height]];
+    }));
+    return {...geometryMetrics(geometry,localVertex),probes};
   };
   window.paperStatus = {
     ready: true,

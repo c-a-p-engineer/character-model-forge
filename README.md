@@ -25,7 +25,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 | Layered PNG paper rig | Implemented and tested for guided 2D forward kinematics. SVG export is planned. |
 | Mesh rig | Live2D-style facial and body deformation |
 | Layered / relief / multi-view sprite | 2.5D depth and limited view changes |
-| Paper VRM | Four-head prototype with eight face presets, a three-bone hair tuft, simultaneous full-body motion, speech lip sync and a turn demonstration verified in an independent viewer. [Results and replay](references/paper-vrm.md). |
+| Paper VRM | Guided continuous meshes for 2-, 4- and 6-head proportions, plus a narrated four-head expression and speech review. [Joint suite and replay](references/paper-joints.md) · [Four-head speech review](references/paper-vrm.md). |
 | Stylized / full 3D VRM | Volumetric characters and motion reuse |
 
 Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.

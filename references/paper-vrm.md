@@ -1,5 +1,7 @@
 # Four-head Paper VRM
 
+This page records the original four-head prototype and its narrated review. The current exporter defaults to the [continuous joint backend](paper-joints.md). Add `--legacy` to reproduce the mesh counts and measurements below.
+
 The four-head prototype exports the existing PNG rig as **VRM 1.0**. The Blender exporter builds an armature from the source guide and puts each texture on a weighted quad. Image X maps to Blender X, image Y maps down along Blender Z, and layer rank separates surfaces along Blender Y. Viewer screen-left limbs map to the character's anatomical right. The material uses unlit color and alpha masking. Matching each joint texture to the source silhouette keeps the underpaint behind the visible parts.
 
 ## Reproduce

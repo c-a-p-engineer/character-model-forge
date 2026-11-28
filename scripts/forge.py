@@ -117,8 +117,8 @@ def measure(reference, frame, renderer, transforms, neutral_detached):
     return losses, clipped, max(0, detached_alpha(alpha) - neutral_detached)
 
 
-def contact_sheet(images, path, columns=3):
-    cell_w, cell_h = 248, 392
+def contact_sheet(images, path, columns=3, cell_size=(248, 392)):
+    cell_w, cell_h = cell_size
     rows = math.ceil(len(images) / columns)
     sheet = Image.new("RGB", (columns * cell_w, rows * cell_h), "#dde3ee")
     draw = ImageDraw.Draw(sheet)

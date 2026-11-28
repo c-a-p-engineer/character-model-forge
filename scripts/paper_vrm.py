@@ -13,6 +13,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rig import Renderer, local_png, write_json
+import paper_joints as joints
 
 HEIGHT = 1.6
 DEPTH_STEP = .00014
@@ -31,12 +32,20 @@ REQUIRED = {"hips", "spine", "head"} | {
 }
 
 
-def skeleton(renderer):
+def skeleton(renderer, legacy):
     parts = {part["id"]: part for part in renderer.parts}
     pivot = {name: part["pivot"] for name, part in parts.items()}
     width, height = renderer.rig["canvas"]
-    for side, (x, y) in SHOULDERS.items():
-        pivot[f"arm_{side}"] = (x * width / GUIDE_SIZE[0], y * height / GUIDE_SIZE[1])
+    source_pivot = pivot.copy()
+    shoulders = {}
+    for side in "lr":
+        if legacy:
+            x, y = SHOULDERS[side]
+            shoulder = (x * width / GUIDE_SIZE[0], y * height / GUIDE_SIZE[1])
+        else:
+            shoulder = joints.inferred_shoulder(source_pivot, side)
+        shoulders[side] = shoulder
+        pivot[f"arm_{side}"] = shoulder
     scale = HEIGHT / height
 
     def world(point, depth=0):
@@ -68,7 +77,8 @@ def skeleton(renderer):
     ):
         bone(name, start, end, parent)
 
-    hair_path = (pivot["hair_tuft"], *HAIR_POINTS)
+    hair_path = ((pivot["hair_tuft"], *HAIR_POINTS) if legacy
+                 else joints.hair_path(renderer, parts["hair_tuft"]))
     for name, start, end, parent in zip(
         HAIR_BONES, hair_path[:-1], hair_path[1:], ("head", *HAIR_BONES[:-1]), strict=True,
     ):
@@ -97,14 +107,14 @@ def skeleton(renderer):
     for name, assignment in vrm.humanoid.human_bones.human_bone_name_to_human_bone().items():
         if name.value in data.bones:
             assignment.node.bone_name = name.value
-    vrm.meta.vrm_name = "Blonde Red Eyes — four-head Paper VRM"
+    vrm.meta.vrm_name = renderer.rig["id"] + " — Paper VRM"
     vrm.meta.version = "0.1"
     vrm.meta.authors.add().value = "Character Model Forge"
     vrm.meta.references.add().value = "https://github.com/c-a-p-engineer/character-model-forge"
     vrm.meta.avatar_permission = "onlySeparatelyLicensedPerson"
     vrm.meta.allow_redistribution = False
     vrm.meta.modification = "allowModification"
-    return rig, mapping, world
+    return rig, mapping, world, source_pivot, shoulders, hair_path
 
 
 def texture_grid(origin, size, divisions):
@@ -157,11 +167,13 @@ def shirt_influences(point, canvas):
     return (("chest", 1-cuff), (side + "UpperArm", cuff))
 
 
-def plane(rig, name, path, origin, depth, bone, world, preset=None, skinning=None):
+def plane(rig, name, path, origin, depth, bone, world, preset=None, skinning=None, topology=None):
     texture = bpy.data.images.load(str(path), check_existing=True)
     width, height = texture.size
     x, y = origin
-    if skinning:
+    if topology:
+        points, uvs, faces, vertex_weights = topology
+    elif skinning:
         divisions, weights_for_point = skinning
         points, uvs, faces = texture_grid(origin, texture.size, divisions)
     else:
@@ -194,10 +206,11 @@ def plane(rig, name, path, origin, depth, bone, world, preset=None, skinning=Non
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
     mat.node_tree.links.new(tex.outputs["Alpha"], shader.inputs["Alpha"])
     data.materials.append(mat)
-    if skinning:
+    if skinning or topology:
         groups = {}
-        for index, point in enumerate(points):
-            for joint, weight in weights_for_point(point):
+        weights = vertex_weights if topology else (weights_for_point(point) for point in points)
+        for index, influences in enumerate(weights):
+            for joint, weight in influences:
                 if weight > 0:
                     if joint not in groups:
                         groups[joint] = obj.vertex_groups.new(name=joint)
@@ -235,9 +248,9 @@ def expression_art(renderer, reference, temp, rig, world):
     shapes = {"happy": (34, 13), "surprised": (22, 26), "aa": (28, 22),
               "ih": (29, 8), "ou": (12, 14), "ee": (28, 14), "oh": (17, 22)}
     for index, (preset, (w, h)) in enumerate(shapes.items()):
-        patch = Image.new("RGB", (width * 2, height * 2), color)
+        patch = Image.new("RGB", (106, 80), color)
         draw = ImageDraw.Draw(patch)
-        cx, cy = width, height
+        cx, cy = 53, 40
         if preset == "happy":
             draw.polygon([(cx-w,cy-h),(cx,cy-3),(cx+w,cy-h),(cx+w-5,cy+2),
                           (cx+12,cy+h),(cx-11,cy+h),(cx-w+6,cy+3)], fill="#49242a")
@@ -306,48 +319,81 @@ def finish_glb(raw, final):
     return len(gltf["meshes"]), sorted(bones)
 
 
+def continuous_surfaces(renderer, reference, temp, rig, world, mapping, pivot, shoulders, hair_path):
+    def surface(name, ids, depth, topology, hidden_root=None):
+        image, origin = joints.composite(renderer, ids, reference, hidden_root)
+        path = temp / (name + ".png")
+        image.save(path)
+        plane(rig, name, path, origin, depth, None, world, topology=topology(image, origin))
+
+    surface("torso", ("torso","head"), DEPTH_STEP*40,
+            lambda image, origin: joints.trunk_mesh(image, origin, pivot, shoulders))
+    names = {"head":"torso", "torso":"torso"}
+    for side in "lr":
+        for family, parts, depth in (("arm", ("arm","forearm","hand"), 25),
+                                     ("leg", ("thigh","shin","foot"), 10)):
+            ids = tuple(part+"_"+side for part in parts)
+            root = shoulders[side] if family == "arm" else pivot["torso"]
+            path = (pivot[ids[0]], pivot[ids[1]], pivot[ids[2]])
+            bones = tuple(mapping[name] for name in ids)
+            name = family + "-skin-" + side
+            surface(name, ids, DEPTH_STEP * depth,
+                    lambda image, origin: joints.limb_mesh(image, origin, path, bones), root)
+            names.update({id_: name for id_ in ids})
+    tuft = next(part for part in renderer.parts if part["id"] == "hair_tuft")
+    plane(rig, "hair_tuft", local_png(renderer.root, tuft["file"]), tuft["origin"],
+          DEPTH_STEP*tuft["z"], "hair_tuft", world,
+          skinning=(HAIR_GRID, lambda point: hair_influences(point, hair_path)))
+    return names
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("model", "addon_dir", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--legacy", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     output = args.output.resolve()
     renderer = Renderer(args.model.resolve())
-    if renderer.rig["id"] != "blonde-red-eyes-4heads":
-        raise ValueError("This experiment is configured for the four-head fixture")
+    if args.legacy and renderer.rig["id"] != "blonde-red-eyes-4heads":
+        raise ValueError("The legacy renderer is restricted to its original fixture")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sys.path.insert(0, str(args.addon_dir.resolve()))
     addon = addon_utils.enable(ADDON, default_set=True)
     if bpy.app.version != (4, 3, 2) or not addon or tuple(addon.bl_info["version"]) != (4, 10, 5):
         raise RuntimeError("Expected Blender 4.3.2 and VRM Add-on 4.10.5")
-    rig, mapping, world = skeleton(renderer)
+    rig, mapping, world, pivot, shoulders, hair_path = skeleton(renderer, args.legacy)
     reference, _ = renderer.render({})
     reference.save(output / "reference.png")
     with tempfile.TemporaryDirectory() as directory:
         temp = Path(directory)
-        for part in renderer.parts:
-            name = part["id"]
-            cap = part.get("underpaint")
-            if cap:
-                art = renderer.tiles[cap["file"]].copy()
-                x, y = cap["origin"]
-                mask = reference.getchannel("A").crop((x, y, x + art.width, y + art.height))
-                art.putalpha(ImageChops.multiply(art.getchannel("A"), mask))
-                path = temp / f"cap-{name}.png"
-                art.save(path)
-                # The sleeve and exposed arm now share the moved shoulder joint.
-                # The cuff bridge must move with them.
-                owner = name if name in ("arm_l", "arm_r") else part["parent"]
-                plane(rig, f"cap-{name}", path, cap["origin"], DEPTH_STEP * part["z"] / 8,
-                      mapping[owner], world)
-            skinning = None
-            if name == "hair_tuft":
-                hair_path = (part["pivot"], *HAIR_POINTS)
-                skinning = (HAIR_GRID, lambda point: hair_influences(point, hair_path))
-            elif name == "torso":
-                skinning = (SHIRT_GRID, lambda point: shirt_influences(point, renderer.rig["canvas"]))
-            plane(rig, name, local_png(renderer.root, part["file"]), part["origin"],
-                  DEPTH_STEP * part["z"], mapping[name], world, skinning=skinning)
+        merged = None
+        if not args.legacy:
+            merged = continuous_surfaces(renderer, reference, temp, rig, world, mapping, pivot, shoulders, hair_path)
+        else:
+            for part in renderer.parts:
+                name = part["id"]
+                cap = part.get("underpaint")
+                if cap:
+                    art = renderer.tiles[cap["file"]].copy()
+                    x, y = cap["origin"]
+                    mask = reference.getchannel("A").crop((x, y, x + art.width, y + art.height))
+                    art.putalpha(ImageChops.multiply(art.getchannel("A"), mask))
+                    path = temp / f"cap-{name}.png"
+                    art.save(path)
+                    # The sleeve and exposed arm now share the moved shoulder joint.
+                    # The cuff bridge must move with them.
+                    owner = name if name in ("arm_l", "arm_r") else part["parent"]
+                    plane(rig, f"cap-{name}", path, cap["origin"], DEPTH_STEP * part["z"] / 8,
+                          mapping[owner], world)
+                skinning = None
+                if name == "hair_tuft":
+                    hair_path = (part["pivot"], *HAIR_POINTS)
+                    skinning = (HAIR_GRID, lambda point: hair_influences(point, hair_path))
+                elif name == "torso":
+                    skinning = (SHIRT_GRID, lambda point: shirt_influences(point, renderer.rig["canvas"]))
+                plane(rig, name, local_png(renderer.root, part["file"]), part["origin"],
+                      DEPTH_STEP * part["z"], mapping[name], world, skinning=skinning)
         expression_art(renderer, reference, temp, rig, world)
         for obj in bpy.context.scene.objects:
             obj.select_set(obj == rig or obj.parent == rig)
@@ -360,11 +406,25 @@ def main():
     reference_joints = {bone.name: [bone.head_local.x, bone.head_local.z, -bone.head_local.y]
                         for bone in rig.data.bones}
     def probe(point):
-        native = [value * size / guide for value, size, guide in zip(
-            point, renderer.rig["canvas"], GUIDE_SIZE, strict=True,
-        )]
-        x, y, z = world(native)
+        x, y, z = world(point)
         return [x, z, -y]
+
+    cuff_probes = ({side: probe(joints.mix(shoulders[screen], pivot["arm_"+screen], .85))
+                    for screen, side in (("l","right"),("r","left"))} if merged else
+                   {side: probe([value * size / guide for value,size,guide in zip(
+                       point, renderer.rig["canvas"], GUIDE_SIZE, strict=True)])
+                    for side,point in (("right",(152,289)),("left",(281,289)))})
+    cuff_probes["chest"] = probe((pivot["head"][0], (pivot["head"][1]+pivot["torso"][1]) / 2))
+    sample_sites = {name: probe(point) for name,point in pivot.items()}
+    head_part = next(part for part in renderer.parts if part["id"] == "head")
+    head_top = head_part["origin"][1]
+    head_x, head_y = pivot["head"]
+    sample_sites["head"] = probe((head_x, head_top + (head_y-head_top)*.4))
+    sample_sites["torso"] = cuff_probes["chest"]
+    for side in "lr":
+        sample_sites["hand_"+side] = probe(joints.mix(pivot["forearm_"+side],pivot["hand_"+side],1.35))
+        x, y = pivot["foot_"+side]
+        sample_sites["foot_"+side] = probe((x,y+abs(y-pivot["shin_"+side][1])*.25))
 
     write_json(output / "export.json", {
         "blender": bpy.app.version_string, "vrm_addon": "4.10.5", "vrm_version": "1.0",
@@ -375,8 +435,9 @@ def main():
         "hair_bones": HAIR_BONES, "hair_grid": HAIR_GRID,
         "texture_wrap": "CLAMP_TO_EDGE",
         "shirt_grid": SHIRT_GRID,
-        "shirt_probes": {"right": probe((152, 289)), "left": probe((281, 289)),
-                         "chest": probe((216, 267))},
+        "shirt_probes": cuff_probes,
+        "merged_surfaces": merged, "sample_sites": sample_sites,
+        "source_canvas_px": renderer.rig["canvas"],
     })
 
 

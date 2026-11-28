@@ -7,16 +7,18 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
+import { jointCases } from "./joint_motion.mjs";
 import { motionPlan, motionState } from "./motion.mjs";
 
 const out = resolve(process.argv[2]);
-const voiceDirectory = process.argv[3];
+const quality = process.argv.includes("--joints");
+const voiceDirectory = process.argv.slice(3).find(value => !value.startsWith("--"));
 const library = import.meta.dirname;
 const profile = await mkdtemp(join(tmpdir(), "forge-paper-chromium-"));
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
   const file = path === "/" ? join(library, "index.html")
-    : ["/viewer.mjs", "/motion.mjs"].includes(path) ? join(library, path)
+    : ["/viewer.mjs", "/motion.mjs", "/joint_metrics.mjs"].includes(path) ? join(library, path)
     : ["/paper-avatar.vrm", "/export.json"].includes(path) ? join(out, path)
     : /^\/node_modules\/[a-zA-Z0-9@_.\/-]+\.js$/.test(path) && path.split("/").every(p => p !== "..")
       ? join(library, path) : null;
@@ -114,6 +116,33 @@ async function verify() {
     const data = await evaluate(`window.paperSequenceFrame(${JSON.stringify(state)})`);
     await writeFile(join(out, `hair-${name}.png`), Buffer.from(data, "base64"));
   }
+  if (quality) {
+    const cases = join(out, "joint-frames");
+    await mkdir(cases);
+    const checks = [];
+    const fps = 12;
+    const framesPerCase = 13;
+    let index = 0;
+    for (const [id, label, state] of jointCases) {
+      const start = index;
+      for (let frame=0; frame<framesPerCase; frame++) {
+        const p = frame / (framesPerCase-1);
+        const payload = JSON.stringify(state(p));
+        const base64 = await evaluate(`window.paperSequenceFrame(${payload}, 1.24)`);
+        const filename = `${String(index++).padStart(3, "0")}.png`;
+        await writeFile(join(cases, filename), Buffer.from(base64, "base64"));
+        if ([0,3,6,9,12].includes(frame)) {
+          const metrics = await evaluate(`window.paperJointMetrics(${payload})`);
+          checks.push({id,label,frame,filename,metrics});
+        }
+      }
+      if (index !== start+framesPerCase) throw new Error("Incomplete joint capture");
+    }
+    await writeFile(join(out, "joint-viewer.json"), JSON.stringify({
+      ...status, fps, framesPerCase, frameCount:index, checks,
+    }, null, 2) + "\n");
+    return;
+  }
   if (voiceDirectory) {
     const voice = JSON.parse(await readFile(join(voiceDirectory, "zundamon-timing.json"), "utf8"));
     const fps = 24;
@@ -160,7 +189,7 @@ async function verify() {
 
 try {
   const timeout = new Promise((_, reject) => {
-    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), voiceDirectory ? 220000 : 120000);
+    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), voiceDirectory || quality ? 220000 : 120000);
   });
   await Promise.race([verify(), timeout]);
 } finally {
@@ -170,5 +199,5 @@ try {
   server.closeAllConnections();
   server.close();
   if (chromium.exitCode === null && chromium.signalCode === null) await once(chromium, "exit");
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

@@ -58,6 +58,14 @@ The first four-head prototype was exported and verified in an independent viewer
 - [x] Validate loading, required humanoid bones, skinning and representative motion in a VRM viewer.
 - [x] Test face-on and oblique views, explicitly documenting limitations of flat geometry.
 
+The [continuous joint backend](references/paper-joints.md) adds source-guided topology, shared limb textures and an independent 12-case motion review for guided proportions.
+
+- [x] Share vertices, UVs and blended weights across elbows, wrists, knees and ankles. Blend the neck, garment and hip transitions.
+- [x] Compare deformation in 2-, 4- and 6-head builds with the four-head legacy baseline.
+- [ ] Reduce inside folds at extreme elbow flexion and raised shoulders. Prototype pose-space correctives separately if standard skinning reaches its limit.
+- [ ] Evaluate different outfits and asymmetric poses, and improve pixel-level detection of missing ink and tissue-specific volume loss.
+- [ ] Evaluate limited profile and rear art independently of the frontal joint work.
+
 Acceptance: a valid VRM file loads in a reference viewer and performs representative motions; preserve the reference-pose appearance. Paper VRM is a project-specific model style, not a new VRM standard.
 
 ## v0.5 — Deformable 2D
