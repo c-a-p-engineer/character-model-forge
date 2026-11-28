@@ -1,3 +1,5 @@
 /output/
 .venv/
 __pycache__/
+
+/scripts/paper_viewer/node_modules/

@@ -2,6 +2,8 @@
 
 Paper VRM is the next production milestone under [v0.4](../ROADMAP.md#v04--paper-vrm). Start with the four-head fixture. Its editable PNG layers, pivots and validated motions already provide a reference for judging whether the artwork survives the move to a 3D scene. Exporting the textured layers with a VRM 1.0 humanoid rig lets us test external playback and bone control while keeping the input art and the existing 2D work usable.
 
+The four-head prototype has now passed the initial viewer and motion checks. See the [verification results](paper-vrm.md).
+
 ## First deliverable and acceptance
 
 1. Build a separate headless export path. Read the saved part textures, origins and pivots. Convert them to textured planar meshes and define the 3D coordinate system, layer offsets, VRM humanoid bone mapping and skin weights. Keep generated files outside Git and preserve the saved PNG rig.

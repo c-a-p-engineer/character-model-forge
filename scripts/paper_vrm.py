@@ -1,0 +1,210 @@
+"""Export the verified four-head layered PNG rig as VRM 1.0 in Blender."""
+import argparse
+import json
+from pathlib import Path
+import struct
+import sys
+import tempfile
+
+import addon_utils
+import bpy
+from PIL import ImageChops
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rig import Renderer, local_png, write_json
+
+HEIGHT = 1.6
+DEPTH_STEP = .00014
+ADDON = "VRM_Addon_for_Blender-release"
+REQUIRED = {"hips", "spine", "head"} | {
+    side + bone for side in ("left", "right")
+    for bone in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot")
+}
+
+
+def skeleton(renderer):
+    parts = {part["id"]: part for part in renderer.parts}
+    pivot = {name: part["pivot"] for name, part in parts.items()}
+    width, height = renderer.rig["canvas"]
+    scale = HEIGHT / height
+
+    def world(point, depth=0):
+        return ((point[0] - width / 2) * scale, -depth, (height - point[1]) * scale)
+
+    data = bpy.data.armatures.new("Paper humanoid")
+    rig = bpy.data.objects.new("Paper humanoid", data)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+
+    def bone(name, head, tail, parent=None):
+        entry = data.edit_bones.new(name)
+        entry.head = world(head)
+        entry.tail = world(tail)
+        if parent:
+            entry.parent = data.edit_bones[parent]
+
+    cx, neck_y = pivot["head"]
+    hip_y = round(sum(pivot[f"thigh_{side}"][1] for side in "lr") / 2)
+    shoulder_y = round(sum(pivot[f"arm_{side}"][1] for side in "lr") / 2)
+    hip, spine = (cx, hip_y), (cx, (hip_y + shoulder_y) / 2)
+    chest, neck = (cx, shoulder_y), (cx, (shoulder_y + neck_y) / 2)
+    for name, start, end, parent in (
+        ("hips", hip, spine, None), ("spine", spine, chest, "hips"),
+        ("chest", chest, neck, "spine"), ("neck", neck, pivot["head"], "chest"),
+        ("head", pivot["head"], (cx, neck_y - 70), "neck"),
+        ("hair_tuft", pivot["hair_tuft"], (pivot["hair_tuft"][0], pivot["hair_tuft"][1] - 30), "head"),
+    ):
+        bone(name, start, end, parent)
+
+    mapping = {"torso": "chest", "head": "head", "hair_tuft": "hair_tuft"}
+    for screen, side in (("l", "right"), ("r", "left")):
+        arm, elbow, hand, thigh, shin, foot = (pivot[f"{name}_{screen}"]
+            for name in ("arm", "forearm", "hand", "thigh", "shin", "foot"))
+        hand_end = tuple(a + (a - b) * .3 for a, b in zip(hand, elbow, strict=True))
+        for name, suffix, start, end, parent in (
+            ("arm", "UpperArm", arm, elbow, "chest"),
+            ("forearm", "LowerArm", elbow, hand, side + "UpperArm"),
+            ("hand", "Hand", hand, hand_end, side + "LowerArm"),
+            ("thigh", "UpperLeg", thigh, shin, "hips"),
+            ("shin", "LowerLeg", shin, foot, side + "UpperLeg"),
+            ("foot", "Foot", foot, (foot[0], foot[1] + 50), side + "LowerLeg"),
+        ):
+            bone(side + suffix, start, end, parent)
+            mapping[f"{name}_{screen}"] = side + suffix
+    bpy.ops.object.mode_set(mode="OBJECT")
+    extension = data.vrm_addon_extension
+    extension.spec_version = "1.0"
+    vrm = extension.vrm1
+    vrm.humanoid.initial_automatic_bone_assignment = False
+    for name, assignment in vrm.humanoid.human_bones.human_bone_name_to_human_bone().items():
+        if name.value in data.bones:
+            assignment.node.bone_name = name.value
+    vrm.meta.vrm_name = "Blonde Red Eyes — four-head Paper VRM"
+    vrm.meta.version = "0.1"
+    vrm.meta.authors.add().value = "Character Model Forge"
+    vrm.meta.references.add().value = "https://github.com/c-a-p-engineer/character-model-forge"
+    vrm.meta.avatar_permission = "onlySeparatelyLicensedPerson"
+    vrm.meta.allow_redistribution = False
+    vrm.meta.modification = "allowModification"
+    return rig, mapping, world
+
+
+def plane(rig, name, path, origin, depth, bone, world):
+    texture = bpy.data.images.load(str(path), check_existing=True)
+    width, height = texture.size
+    x, y = origin
+    points = [(x,y+height), (x+width,y+height), (x+width,y), (x,y)]
+    data = bpy.data.meshes.new(name)
+    data.from_pydata([world(point, depth) for point in points], [], [(0, 1, 2, 3)])
+    uv = data.uv_layers.new()
+    for loop, point in zip(data.loops, [(0,0), (1,0), (1,1), (0,1)], strict=True):
+        uv.data[loop.index].uv = point
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = rig
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.surface_render_method = "BLENDED"
+    nodes = mat.node_tree.nodes
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = texture
+    shader = nodes.get("Principled BSDF")
+    mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+    mat.node_tree.links.new(tex.outputs["Alpha"], shader.inputs["Alpha"])
+    data.materials.append(mat)
+    obj.vertex_groups.new(name=bone).add([0, 1, 2, 3], 1, "REPLACE")
+    modifier = obj.modifiers.new("Paper skin", "ARMATURE")
+    modifier.object = rig
+
+
+def finish_glb(raw, final):
+    """Make alpha handling and source colors independent of viewer lighting."""
+    buffer = raw.read_bytes()
+    magic, version, size, json_size, chunk = struct.unpack_from("<4sIII4s", buffer)
+    if (magic, version, size, chunk) != (b"glTF", 2, len(buffer), b"JSON"):
+        raise ValueError("Unexpected GLB structure")
+    gltf = json.loads(buffer[20:20 + json_size])
+    vrm = gltf["extensions"]["VRMC_vrm"]
+    bones = vrm["humanoid"]["humanBones"]
+    if vrm["specVersion"] != "1.0" or not REQUIRED <= bones.keys():
+        raise ValueError("Export did not contain the required VRM 1.0 humanoid mapping")
+    for node in gltf["nodes"]:
+        if "mesh" not in node:
+            continue
+        skin = gltf["skins"][node["skin"]]
+        if not skin["joints"]:
+            raise ValueError("Paper plane is missing skin joints")
+        for primitive in gltf["meshes"][node["mesh"]]["primitives"]:
+            if not {"JOINTS_0", "WEIGHTS_0"} <= primitive["attributes"].keys():
+                raise ValueError("Paper plane lacks joint and weight accessors")
+    for material in gltf["materials"]:
+        if "baseColorTexture" not in material["pbrMetallicRoughness"]:
+            raise ValueError("Paper material lacks a texture")
+        material.setdefault("extensions", {})["KHR_materials_unlit"] = {}
+        material.update(alphaMode="MASK", alphaCutoff=.42, doubleSided=True)
+    if "KHR_materials_unlit" not in gltf["extensionsUsed"]:
+        gltf["extensionsUsed"].append("KHR_materials_unlit")
+    payload = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode()
+    payload += b" " * (-len(payload) % 4)
+    remaining = buffer[20 + json_size:]
+    final.write_bytes(struct.pack("<4sIII4s", b"glTF", 2, 20 + len(payload) + len(remaining),
+                                  len(payload), b"JSON") + payload + remaining)
+    return len(gltf["meshes"]), sorted(bones)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("model", "addon_dir", "output"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    output = args.output.resolve()
+    renderer = Renderer(args.model.resolve())
+    if renderer.rig["id"] != "blonde-red-eyes-4heads":
+        raise ValueError("This experiment is configured for the four-head fixture")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sys.path.insert(0, str(args.addon_dir.resolve()))
+    addon = addon_utils.enable(ADDON, default_set=True)
+    if bpy.app.version != (4, 3, 2) or not addon or tuple(addon.bl_info["version"]) != (4, 10, 5):
+        raise RuntimeError("Expected Blender 4.3.2 and VRM Add-on 4.10.5")
+    rig, mapping, world = skeleton(renderer)
+    reference, _ = renderer.render({})
+    reference.save(output / "reference.png")
+    with tempfile.TemporaryDirectory() as directory:
+        temp = Path(directory)
+        for part in renderer.parts:
+            name = part["id"]
+            cap = part.get("underpaint")
+            if cap:
+                art = renderer.tiles[cap["file"]].copy()
+                x, y = cap["origin"]
+                mask = reference.getchannel("A").crop((x, y, x + art.width, y + art.height))
+                art.putalpha(ImageChops.multiply(art.getchannel("A"), mask))
+                path = temp / f"cap-{name}.png"
+                art.save(path)
+                plane(rig, f"cap-{name}", path, cap["origin"], DEPTH_STEP * part["z"] / 8,
+                      mapping[part["parent"]], world)
+            plane(rig, name, local_png(renderer.root, part["file"]), part["origin"],
+                  DEPTH_STEP * part["z"], mapping[name], world)
+        for obj in bpy.context.scene.objects:
+            obj.select_set(obj == rig or obj.parent == rig)
+        raw = temp / "raw.vrm"
+        result = bpy.ops.export_scene.vrm("EXEC_DEFAULT", filepath=str(raw),
+                                          armature_object_name=rig.name, export_only_selections=True)
+        if result != {"FINISHED"} or not raw.is_file():
+            raise RuntimeError(f"VRM export failed: {result}")
+        meshes, bones = finish_glb(raw, output / "paper-avatar.vrm")
+    reference_joints = {bone.name: [bone.head_local.x, bone.head_local.z, -bone.head_local.y]
+                        for bone in rig.data.bones}
+    write_json(output / "export.json", {
+        "blender": bpy.app.version_string, "vrm_addon": "4.10.5", "vrm_version": "1.0",
+        "source": renderer.rig["source"], "humanoid_bones": bones, "skinned_meshes": meshes,
+        "height_of_source_canvas_m": HEIGHT, "depth_step_m": DEPTH_STEP,
+        "rest_pose": "VRM Add-on normalized rest pose", "alpha_cutoff": .42,
+        "reference_joints": reference_joints,
+    })
+
+
+if __name__ == "__main__":
+    main()

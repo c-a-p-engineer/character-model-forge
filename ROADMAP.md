@@ -50,12 +50,13 @@ The current 2D pipeline is saved as a [reproducible baseline](references/baselin
 
 ## v0.4 — Paper VRM
 
-Selected next. Start with one four-head model and verify the export in an independent VRM viewer. See the [first deliverable and acceptance checks](references/next-milestone.md#first-deliverable-and-acceptance).
+The first four-head prototype was exported and verified in an independent viewer. See the [measured results and replay steps](references/paper-vrm.md) and [acceptance scope](references/next-milestone.md#first-deliverable-and-acceptance).
 
-- [ ] Generate flat textured meshes with a VRM-compatible humanoid skeleton using headless Blender or another suitable backend.
-- [ ] Export VRM 1.0 with valid materials, metadata, rig and supported expressions.
-- [ ] Validate loading, required humanoid bones, skinning and representative motion in a VRM viewer.
-- [ ] Test face-on and oblique views, explicitly documenting limitations of flat geometry.
+- [x] Generate flat textured meshes with a VRM-compatible humanoid skeleton using headless Blender or another suitable backend.
+- [x] Export VRM 1.0 with valid materials, metadata and rig.
+- [ ] Implement supported face expressions in the Paper VRM backend.
+- [x] Validate loading, required humanoid bones, skinning and representative motion in a VRM viewer.
+- [x] Test face-on and oblique views, explicitly documenting limitations of flat geometry.
 
 Acceptance: a valid VRM file loads in a reference viewer and performs representative motions; preserve the reference-pose appearance. Paper VRM is a project-specific model style, not a new VRM standard.
 

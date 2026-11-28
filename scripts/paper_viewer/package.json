@@ -1,0 +1,9 @@
+{
+  "name": "forge-paper-vrm-verifier",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pixiv/three-vrm": "3.6.0",
+    "three": "0.180.0"
+  }
+}
