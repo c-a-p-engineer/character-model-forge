@@ -1,0 +1,20 @@
+{
+  "baseline_skin": "Head",
+  "baseline_mouth": ["Mouth Cavity"],
+  "baseline_eyes": ["Illustrated eye right", "Illustrated eye left"],
+  "hybrid_iris_tint": [0.9, 0.13, 0.20],
+  "aniforge": {
+    "head_ratio": 4.0,
+    "face_chub": 0.75,
+    "eye_scale": 1.55,
+    "eye_style": "droopy",
+    "eye_color": "#a22952",
+    "skin_color": "#ffe3d7",
+    "hair_style": "bob",
+    "hair_color": "#edbb76",
+    "ahoge": true,
+    "hair_bones": false,
+    "stockings": false,
+    "idle_anim": false
+  }
+}

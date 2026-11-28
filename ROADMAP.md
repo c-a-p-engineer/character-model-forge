@@ -131,6 +131,10 @@ The [anime quality study](references/anime-3d-modeling.md) compares official exa
 
 The [orbital and rear strand pass](references/anime-3d-modeling.md#orbital-relief-and-rear-strand-flow) adds aperture-driven orbital loops and a continuous grooved cap. Five-angle and blink renders are available. Profile and nape fitting against original views, dedicated eyelids, and a second character remain follow-up work.
 
+### External head integration
+
+The [head study](references/external-head-study.md) rendered the current head, a fitted CC0 Vivi head, an AniForge procedural control, and a hybrid of the Vivi face and Forge hair with the same CPU cameras. The hybrid preserves 41 donor morphs and visibly blinks and opens its mouth. It uses 26,348 head triangles versus 33,732 for the current head. Native eyelids and mouth topology improve the profile, while the donor eyelid shape and jaw still weaken source likeness. The baseline remains the release VRM. Next, fit original eyelid and chin landmarks and test the scalp and neck junction before re-rigging or exporting. Capture a second character and aligned side/rear art before claiming generality or completing the input ablation. [Sources and licenses](references/external-research.md)
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.
