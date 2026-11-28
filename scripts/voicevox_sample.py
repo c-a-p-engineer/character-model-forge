@@ -14,6 +14,7 @@ def main():
     for name in ("runtime", "dictionary", "model", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--text", default="こんにちは。今日は、声に合わせて口を動かすテストなのだ。")
+    parser.add_argument("--suite", type=Path, help="Synthesize optional scene announcements")
     args = parser.parse_args()
     output = args.output
     output.mkdir(parents=True, exist_ok=False)
@@ -45,6 +46,17 @@ def main():
         "voicevox_core": "0.17.1", "text": args.text,
         "duration_seconds": duration, "phonemes": phonemes,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    if args.suite:
+        config = json.loads(args.suite.read_text(encoding="utf-8"))
+        target = output / "narration"
+        target.mkdir()
+        for scene in config["scenes"]:
+            name = scene["id"]
+            if not name.isascii() or not name.replace("_", "").isalnum():
+                raise ValueError(f"Invalid scene ID: {name}")
+            clip = synth.create_audio_query(scene["announce"], style)
+            (target / f"{name}.wav").write_bytes(synth.synthesis(clip, style))
 
 
 if __name__ == "__main__":

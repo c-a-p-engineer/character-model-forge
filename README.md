@@ -63,7 +63,7 @@ The [guide template](templates/guide-v1.json), [rigging notes](references/riggin
 
 ### Full-body regression with speech
 
-Use the [motion suite](references/motion-suite.md) to render idle, blinking, tuft sway, left and right hand waves, knee and ankle motion, then timed speech. The runner checks each frame and produces one audio-enabled MP4.
+Use the [motion suite](references/motion-suite.md) to render idle, blinking, horizontal gaze, tuft sway, left and right hand waves, knee and ankle motion, then timed speech. The runner checks each frame and produces one audio-enabled MP4 with numbered scene headers and optional VOICEVOX announcements.
 
 ### Use the agent skill
 

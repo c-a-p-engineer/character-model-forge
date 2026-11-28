@@ -49,6 +49,12 @@ class ForgeTest(unittest.TestCase):
             self.assertEqual(compare(source, neutral), {
                 "silhouette_iou": 1.0, "rgb_mae_on_background": 0.0, "changed_alpha_pixels": 0,
             })
+            left, _ = renderer.render({"gaze": -1})
+            right, _ = renderer.render({"gaze": 1})
+            self.assertNotEqual(left.tobytes(), neutral.tobytes())
+            self.assertNotEqual(right.tobytes(), neutral.tobytes())
+            self.assertNotEqual(left.tobytes(), right.tobytes())
+            self.assertEqual(left.getchannel("A").tobytes(), neutral.getchannel("A").tobytes())
             for name in ("head", "arm_l", "forearm_r", "hand_l", "thigh_r", "shin_l", "foot_r"):
                 posed, transforms = renderer.render({"angles": {name: 12}})
                 self.assertNotEqual(neutral.getchannel("A").tobytes(), posed.getchannel("A").tobytes())

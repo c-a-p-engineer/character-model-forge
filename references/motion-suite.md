@@ -1,6 +1,6 @@
 # Full-body motion and speech regression suite
 
-The [four-head suite configuration](../examples/fixtures/blonde-red-eyes/motion-suite.json) is a reusable list of named segments. The whole character stays in frame throughout. Tests cover idle and head tilt, two blinks, sway of the top hair tuft, screen-left and screen-right hand waves, alternating knee and ankle motion, and a final spoken lip-sync segment.
+The [four-head suite configuration](../examples/fixtures/blonde-red-eyes/motion-suite.json) is a reusable list of named segments. The whole character stays in frame throughout. Tests cover idle and head tilt, two blinks, horizontal gaze, sway of the top hair tuft, screen-left and screen-right hand waves, alternating knee and ankle motion, and a final spoken lip-sync segment.
 
 ## Run on Codex Cloud
 
@@ -10,20 +10,21 @@ To synthesize the sample, use a Python environment with the [official VOICEVOX C
 
 ```bash
 "$voicevox_python" scripts/voicevox_sample.py \
-  "$voicevox_onnx_library" "$open_jtalk_dictionary" "$voicevox_model" output/suite-voice
+  "$voicevox_onnx_library" "$open_jtalk_dictionary" "$voicevox_model" output/suite-voice \
+  --suite examples/fixtures/blonde-red-eyes/motion-suite.json
 
 /usr/bin/python3 scripts/motion_suite.py \
   examples/fixtures/blonde-red-eyes/rig-4heads.json \
   examples/fixtures/blonde-red-eyes/motion-suite.json \
   output/suite-voice/zundamon.wav output/suite-voice/zundamon-timing.json \
-  output/full-body-suite
+  output/full-body-suite --narration output/suite-voice/narration
 ```
 
-An existing PCM WAV and matching phoneme JSON can be supplied directly. The timing file specifies `text`, `credit`, `duration_seconds`, and `phonemes` with `phoneme`, `start` and `end` in seconds relative to the audio. Voice credit is drawn in the speech segment. The bundled configuration uses VOICEVOX:ずんだもん, normal style ID 3. [Audio usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)
+An existing PCM WAV and matching phoneme JSON can be supplied directly. The timing file specifies `text`, `credit`, `duration_seconds`, and `phonemes` with `phoneme`, `start` and `end` in seconds relative to the audio. The scene header displays its number and name. Optional narration reads each scene’s `announce` text at its start while the model holds neutral. The motion then runs for its configured duration. The final speech sample starts after its announcement and has its own synchronized mouth motion. With narration enabled, the speech credit is visible throughout. The bundled configuration uses VOICEVOX:ずんだもん, normal style ID 3. [Audio usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)
 
 ## Add a motion case
 
-Add a unique scene ID, label, duration and ordered keyframes. Use `angles` for rig parts and 0–1 values for `blink` and `mouth`. Unspecified controls are released to neutral at that key. Keep the `speech` case last and give it a lead and tail in seconds. The runner aligns the PCM offset and phoneme timeline on the same frame clock. The current model uses one open shape and one closed shape.
+Add a unique scene ID, label, duration and ordered keyframes. Use `angles` for rig parts and 0–1 values for `blink` and `mouth`, and −1 to +1 for horizontal `gaze` on rigs with an eye aperture guide. Original eye colors and marks are warped within the eyelid outline. Center gaze uses the original image. Unspecified controls are released to neutral at that key. Keep the `speech` case last and give it a lead and tail in seconds. The runner aligns the PCM offset and phoneme timeline on the same frame clock. The current model uses one open shape and one closed shape.
 
 The runner rebuilds the editable model, compares neutral appearance, and measures joint loss, stray components and clipping on every frame. Each requested control must cause a visible rendered difference at its sampled peak. Passing cases end in a verified `motion-suite.mp4` with decoded H.264 and AAC streams. See `poses.png` for representative stills and `report.json` for per-scene timings and results.
 

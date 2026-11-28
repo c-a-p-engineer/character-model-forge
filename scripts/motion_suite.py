@@ -18,6 +18,8 @@ SIZE = (480, 848)
 CHARACTER_SIZE = (480, 720)
 FONT = Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
 VOWELS = {"a", "i", "u", "e", "o"}
+FACE_CONTROLS = ("blink", "mouth", "gaze")
+CUE_TAIL = .12
 
 
 def key_pose(keys, t):
@@ -33,7 +35,7 @@ def key_pose(keys, t):
             for name in angles_left.keys() | angles_right.keys()
         },
         **{control: (1 - weight) * left.get(control, 0) + weight * right.get(control, 0)
-           for control in ("blink", "mouth")},
+           for control in FACE_CONTROLS},
     }
 
 
@@ -93,7 +95,7 @@ def scene_lengths(config, voice_duration, known):
 
 
 def controls(pose):
-    return pose["angles"] | {name: pose.get(name, 0) for name in ("blink", "mouth")}
+    return pose["angles"] | {name: pose.get(name, 0) for name in FACE_CONTROLS}
 
 
 def rendered_controls(renderer, extrema):
@@ -102,7 +104,7 @@ def rendered_controls(renderer, extrema):
         angles = pose["angles"].copy()
         angles.pop(name, None)
         isolated = pose | {"angles": angles}
-        if name in ("blink", "mouth"):
+        if name in FACE_CONTROLS:
             isolated[name] = 0
         full, _ = renderer.render(pose)
         without, _ = renderer.render(isolated)
@@ -124,14 +126,53 @@ def canvas(art, label, credit, fonts):
     return frame
 
 
-def ffmpeg_command(path, wav, fps, offset_samples):
+def ffmpeg_command(path, wav, fps):
     return [
         "ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo",
         "-pix_fmt", "rgb24", "-s", f"{SIZE[0]}x{SIZE[1]}", "-r", str(fps), "-i", "pipe:0", "-i", str(wav),
-        "-map", "0:v:0", "-map", "1:a:0", "-af", f"adelay={offset_samples}S:all=1,apad",
+        "-map", "0:v:0", "-map", "1:a:0",
         "-c:v", "libx264", "-threads", "2", "-crf", "19", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(path),
     ]
+
+
+def load_pcm(path):
+    with wave.open(str(path)) as wav:
+        encoding = (wav.getframerate(), wav.getnchannels(), wav.getsampwidth())
+        return encoding, wav.readframes(wav.getnframes())
+
+
+def plan_audio(wav, narration, scenes, counts, fps):
+    encoding, speech = load_pcm(wav)
+    rate, channels, width = encoding
+    stride = channels * width
+    prefixes = []
+    segments = []
+    start = 0
+    for scene, count in zip(scenes, counts, strict=True):
+        prefix = 0
+        if narration:
+            path = narration / f"{scene['id']}.wav"
+            cue_encoding, cue = load_pcm(path)
+            if cue_encoding != encoding or not cue:
+                raise ValueError(f"Narration must match the speech WAV format: {path}")
+            segments.append((round(start * rate / fps), cue))
+            prefix = math.ceil((len(cue) / (rate * stride) + CUE_TAIL) * fps)
+        prefixes.append(prefix)
+        start += prefix + count
+    offset = (start - counts[-1]) / fps + scenes[-1]["lead"]
+    segments.append((round(offset * rate), speech))
+    total_samples = math.ceil(start * rate / fps)
+    silence = b"\x80" if width == 1 else bytes(width)
+    data = bytearray(silence * total_samples * channels)
+    end = 0
+    for first, pcm in segments:
+        destination = first * stride
+        if destination < end or destination + len(pcm) > len(data):
+            raise RuntimeError("Audio segments overlap or exceed the video timeline")
+        end = destination + len(pcm)
+        data[destination:end] = pcm
+    return prefixes, offset, encoding, data
 
 
 def verify_mp4(path, frames):
@@ -148,11 +189,11 @@ def verify_mp4(path, frames):
         raise RuntimeError(f"Unexpected encoded streams: {probe}")
 
 
-def run(guide, config_path, wav, timing_path, output, font):
+def run(guide, config_path, wav, timing_path, output, font, narration=None):
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             raise RuntimeError(f"Missing tool: {tool}")
-    timing, duration, sample_rate = read_voice(wav, timing_path)
+    timing, duration, _ = read_voice(wav, timing_path)
     config = read_json(config_path)
     fps = config["fps"]
     output.mkdir(parents=True, exist_ok=False)
@@ -166,22 +207,34 @@ def run(guide, config_path, wav, timing_path, output, font):
     original_detached = detached_alpha(source.getchannel("A"))
     counts = scene_lengths(config, duration, {part["id"] for part in model["parts"]})
     scenes = config["scenes"]
-    offset = sum(counts[:-1]) / fps + scenes[-1]["lead"]
+    prefixes, offset, encoding, pcm = plan_audio(wav, narration, scenes, counts, fps)
+    mix = output / "audio-timeline.wav"
+    with wave.open(str(mix), "wb") as timeline:
+        rate, channels, width = encoding
+        timeline.setparams((channels, width, rate, 0, "NONE", "not compressed"))
+        timeline.writeframes(pcm)
+    total_frames = sum(counts) + sum(prefixes)
     fonts = [ImageFont.truetype(str(font), size) for size in (23, 18)]
     report = {"fps": fps, "neutral": fidelity, "audio_start_seconds": offset,
               "speech_text": timing["text"], "voice_credit": timing["credit"], "scenes": []}
     preview = []
     staged = output / "rendering.mp4"
-    with subprocess.Popen(ffmpeg_command(staged, wav, fps, round(offset * sample_rate)),
+    with subprocess.Popen(ffmpeg_command(staged, mix, fps),
                           stdin=subprocess.PIPE) as encoder:
         start_frame = 0
-        for scene, count in zip(scenes, counts, strict=True):
+        for number, (scene, count, prefix) in enumerate(zip(scenes, counts, prefixes, strict=True), 1):
+            label = f"{number:02d} / {len(scenes):02d}　{scene['label']}"
             speech = scene["id"] == "speech"
             result = {"id": scene["id"], "label": scene["label"], "start_seconds": start_frame / fps,
-                      "frames": count, "max_joint_loss": 0, "max_extra_detached_pixels": 0,
+                      "frames": count + prefix, "narration": scene.get("announce") if prefix else None,
+                      "motion_start_seconds": (start_frame + prefix) / fps, "max_joint_loss": 0, "max_extra_detached_pixels": 0,
                       "clipped_frames": 0, "mouth_open_frames": 0, "blink_closed_frames": 0}
             best = -1
             extrema = {}
+            if prefix:
+                title_frame = canvas(neutral, label, timing["credit"], fonts).tobytes()
+                for _ in range(prefix):
+                    encoder.stdin.write(title_frame)
             for frame in range(count):
                 t = frame / fps
                 pose = speech_pose(t - scene["lead"], timing) if speech else key_pose(scene["keys"], t)
@@ -197,10 +250,10 @@ def run(guide, config_path, wav, timing_path, output, font):
                 result["mouth_open_frames"] += int(pose.get("mouth", 0) >= .5)
                 result["blink_closed_frames"] += int(pose.get("blink", 0) >= .9)
                 score = sum(abs(angle) for angle in pose["angles"].values()) + 10 * (
-                    pose.get("mouth", 0) + pose.get("blink", 0))
+                    pose.get("mouth", 0) + pose.get("blink", 0) + abs(pose.get("gaze", 0)))
                 if score > best:
                     representative, best = art, score
-                encoder.stdin.write(canvas(art, scene["label"], timing["credit"] if speech else None,
+                encoder.stdin.write(canvas(art, label, timing["credit"] if speech or prefix else None,
                                            fonts).tobytes())
             expected = {"mouth"} if speech else {
                 name for key in scene["keys"]
@@ -215,12 +268,12 @@ def run(guide, config_path, wav, timing_path, output, font):
                                 and (not speech or 0 < result["mouth_open_frames"] < count))
             report["scenes"].append(result)
             preview.append((scene["id"], representative))
-            start_frame += count
+            start_frame += count + prefix
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("FFmpeg encoding failed")
-    verify_mp4(staged, sum(counts))
-    report["frames"] = sum(counts)
+    verify_mp4(staged, total_frames)
+    report["frames"] = total_frames
     contact_sheet(preview, output / "poses.png", columns=4)
     write_json(output / "report.json", report)
     if not all(result["passed"] for result in report["scenes"]):
@@ -233,5 +286,6 @@ if __name__ == "__main__":
     for name in ("guide", "suite", "wav", "timing", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--font", type=Path, default=FONT)
+    parser.add_argument("--narration", type=Path, help="Directory with one scene-ID WAV per announcement")
     args = parser.parse_args()
-    run(args.guide, args.suite, args.wav, args.timing, args.output, args.font)
+    run(args.guide, args.suite, args.wav, args.timing, args.output, args.font, args.narration)

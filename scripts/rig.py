@@ -115,6 +115,32 @@ def face_tiles(source, guide, point, target, root):
     return {"part": guide["part"], "overlays": overlays, "provenance": "inferred expression paint"}
 
 
+def gaze_tiles(source, guide, point, target, root):
+    eyes = []
+    for index, boundary in enumerate(guide["apertures"], start=1):
+        mask = polygon_mask(source.size, [point(p) for p in boundary])
+        layer = source.copy()
+        layer.putalpha(mask)
+        eyes.append(tile(layer, target / f"gaze-{index}.png", root))
+    return {"shift": point((guide["shift"], 0))[0], "eyes": eyes}
+
+
+def gaze_image(tile_image, offset):
+    """Move each pupil while holding the aperture corners fixed."""
+    alpha = tile_image.getchannel("A")
+    mesh = []
+    for y in range(tile_image.height):
+        bounds = alpha.crop((0, y, alpha.width, y + 1)).getbbox()
+        if not bounds or bounds[2] - bounds[0] < 4:
+            continue
+        left, _, right, _ = bounds
+        center = (left + right) / 2
+        moved = round(center + max(-.24 * (right - left), min(offset, .24 * (right - left))))
+        for x0, x1, s0, s1 in ((left, moved, left, center), (moved, right, center, right)):
+            mesh.append(((x0, y, x1, y + 1), (s0, y, s0, y + 1, s1, y + 1, s1, y)))
+    return tile_image.transform(tile_image.size, Image.Transform.MESH, mesh, Image.Resampling.BILINEAR)
+
+
 def build(guide_path, output, variant):
     guide = read_json(guide_path)
     if guide["schema_version"] != 1:
@@ -184,6 +210,8 @@ def build(guide_path, output, variant):
         "face": face_tiles(source, guide["face"], point, assets, output),
         "poses": guide["poses"],
     }
+    if "gaze" in guide["face"]:
+        model["face"]["gaze"] = gaze_tiles(source, guide["face"]["gaze"], point, assets, output)
     write_json(output / "rig.json", model)
     return model, source
 
@@ -243,6 +271,7 @@ class Renderer:
             raise ValueError("Expected a version 1 layered PNG model")
         records = [*self.parts, *self.rig["face"]["overlays"].values(),
                    *(part["underpaint"] for part in self.parts if "underpaint" in part)]
+        records.extend(self.rig["face"].get("gaze", {}).get("eyes", []))
         self.tiles = {record["file"]: rgba(local_png(root, record["file"])) for record in records}
 
     def draw(self, canvas, record, transform, strength=1):
@@ -266,9 +295,24 @@ class Renderer:
             if cap and angles.get(name, 0):
                 self.draw(canvas, cap, transforms[part["parent"]],
                           min(1, abs(angles[name]) / 4))
+        gaze = pose.get("gaze", 0)
+        if not -1 <= gaze <= 1:
+            raise ValueError("gaze must lie between -1 and 1")
+        if gaze and "gaze" not in face:
+            raise ValueError("This rig has no gaze control")
         for part in ordered:
             name = part["id"]
-            self.draw(canvas, part, transforms[name])
+            if gaze and name == face["part"]:
+                original = self.tiles[part["file"]]
+                face_rgb = original.convert("RGB")
+                for eye in face["gaze"]["eyes"]:
+                    shifted = gaze_image(self.tiles[eye["file"]], gaze * face["gaze"]["shift"])
+                    origin = tuple(a - b for a, b in zip(eye["origin"], part["origin"], strict=True))
+                    face_rgb.paste(shifted.convert("RGB"), origin, shifted.getchannel("A"))
+                face_rgb.putalpha(original.getchannel("A"))
+                paste(canvas, face_rgb, part["origin"], transforms[name])
+            else:
+                self.draw(canvas, part, transforms[name])
             if name == face["part"]:
                 for state, overlay in face["overlays"].items():
                     strength = pose.get(state, 0)

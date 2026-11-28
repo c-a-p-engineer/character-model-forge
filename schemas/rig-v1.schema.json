@@ -44,6 +44,13 @@
             "mouth": {"$ref": "#/$defs/tile"}
           }
         },
+        "gaze": {
+          "type": "object", "required": ["shift", "eyes"],
+          "properties": {
+            "shift": {"type": "integer", "minimum": 1},
+            "eyes": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/tile"}}
+          }
+        },
         "provenance": {"type": "string"}
       }
     },
@@ -56,7 +63,8 @@
           "id": {"$ref": "#/$defs/id"},
           "angles": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"type": "number"}},
           "blink": {"type": "number", "minimum": 0, "maximum": 1},
-          "mouth": {"type": "number", "minimum": 0, "maximum": 1}
+          "mouth": {"type": "number", "minimum": 0, "maximum": 1},
+          "gaze": {"type": "number", "minimum": -1, "maximum": 1}
         }
       }
     }

@@ -1,36 +1,40 @@
 {
   "fps": 24,
   "scenes": [
-    {"id": "idle", "label": "全身 / 待機", "seconds": 1.2, "keys": [
+    {"id": "idle", "announce": "待機と首振り。", "label": "全身 / 待機", "seconds": 1.2, "keys": [
       {"at": 0}, {"at": 0.55, "angles": {"head": 3}}, {"at": 1.2}
     ]},
-    {"id": "blink", "label": "目パチ", "seconds": 1.6, "keys": [
+    {"id": "blink", "announce": "まばたき。", "label": "目パチ", "seconds": 1.6, "keys": [
       {"at": 0}, {"at": 0.43}, {"at": 0.53, "blink": 1}, {"at": 0.61, "blink": 1},
       {"at": 0.72}, {"at": 1.00}, {"at": 1.10, "blink": 1}, {"at": 1.18, "blink": 1}, {"at": 1.28}, {"at": 1.6}
     ]},
-    {"id": "hair", "label": "髪揺れ / 頭頂の毛束", "seconds": 2.1, "keys": [
+    {"id": "gaze", "announce": "目線の左右移動。", "label": "目線 / 左右", "seconds": 2.2, "keys": [
+      {"at": 0}, {"at": 0.4, "gaze": -1}, {"at": 0.65, "gaze": -1},
+      {"at": 1.25, "gaze": 1}, {"at": 1.55, "gaze": 1}, {"at": 2.2}
+    ]},
+    {"id": "hair", "announce": "髪揺れ。", "label": "髪揺れ / 頭頂の毛束", "seconds": 2.1, "keys": [
       {"at": 0}, {"at": 0.38, "angles": {"hair_tuft": -13}},
       {"at": 0.78, "angles": {"hair_tuft": 13}}, {"at": 1.18, "angles": {"hair_tuft": -11}},
       {"at": 1.55, "angles": {"hair_tuft": 8}}, {"at": 2.1}
     ]},
-    {"id": "wave_left", "label": "画面左 / 手振り", "seconds": 2.2, "keys": [
+    {"id": "wave_left", "announce": "画面左の手振り。", "label": "画面左 / 手振り", "seconds": 2.2, "keys": [
       {"at": 0}, {"at": 0.48, "angles": {"head": -4, "arm_l": 31, "forearm_l": 24, "hand_l": -13}},
       {"at": 0.76, "angles": {"head": -4, "arm_l": 31, "forearm_l": 29, "hand_l": 13}},
       {"at": 1.02, "angles": {"head": -4, "arm_l": 31, "forearm_l": 24, "hand_l": -13}},
       {"at": 1.30, "angles": {"head": -4, "arm_l": 31, "forearm_l": 29, "hand_l": 13}},
       {"at": 1.62, "angles": {"head": -4, "arm_l": 31, "forearm_l": 24, "hand_l": -13}}, {"at": 2.2}
     ]},
-    {"id": "wave_right", "label": "画面右 / 手振り", "seconds": 2.2, "keys": [
+    {"id": "wave_right", "announce": "画面右の手振り。", "label": "画面右 / 手振り", "seconds": 2.2, "keys": [
       {"at": 0}, {"at": 0.48, "angles": {"head": 4, "arm_r": -31, "forearm_r": -24, "hand_r": 13}},
       {"at": 0.76, "angles": {"head": 4, "arm_r": -31, "forearm_r": -29, "hand_r": -13}},
       {"at": 1.02, "angles": {"head": 4, "arm_r": -31, "forearm_r": -24, "hand_r": 13}},
       {"at": 1.30, "angles": {"head": 4, "arm_r": -31, "forearm_r": -29, "hand_r": -13}},
       {"at": 1.62, "angles": {"head": 4, "arm_r": -31, "forearm_r": -24, "hand_r": 13}}, {"at": 2.2}
     ]},
-    {"id": "legs", "label": "脚 / 膝と足首", "seconds": 2.4, "keys": [
+    {"id": "legs", "announce": "ひざと足首。", "label": "脚 / 膝と足首", "seconds": 2.4, "keys": [
       {"at": 0}, {"at": 0.52, "angles": {"thigh_l": 7, "shin_l": 12, "foot_l": -12, "arm_r": -9}},
       {"at": 1.20}, {"at": 1.73, "angles": {"thigh_r": -7, "shin_r": -12, "foot_r": 12, "arm_l": 9}}, {"at": 2.4}
     ]},
-    {"id": "speech", "label": "発話 / 音声に同期した口パク", "lead": 0.3, "tail": 0.35}
+    {"id": "speech", "announce": "発話と口パク。", "label": "発話 / 音声に同期した口パク", "lead": 0.3, "tail": 0.35}
   ]
 }
