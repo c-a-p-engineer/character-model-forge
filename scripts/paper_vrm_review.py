@@ -4,14 +4,42 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from forge import background, compare, contact_sheet
+from forge import ALPHA, background, compare, contact_sheet
 from rig import read_json, write_json
 
 
-def main(root):
+def face_samples(root):
+    presets = ("blink", "happy", "surprised", "aa", "ih", "ou", "ee", "oh")
+    sheet = Image.new("RGB", (800, 260), "#243247")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=18)
+    for index, preset in enumerate(presets):
+        with Image.open(root / f"face-{preset}.png") as image:
+            face = background(image).crop((145, 151, 335, 250))
+        x, y = (index % 4) * 200, (index // 4) * 130
+        sheet.paste(face, (x + 5, y + 4))
+        draw.text((x + 100, y + 116), preset, fill="white", font=font, anchor="mm")
+    sheet.save(root / "expressions.png")
+
+
+def check_turn(root, phase):
+    def width(index):
+        with Image.open(root / "frames" / f"{index:03d}.png") as image:
+            box = image.getchannel("A").point(ALPHA).getbbox()
+        return box[2] - box[0] if box else 0
+
+    first, span = phase["start"], phase["count"] - 1
+    widths = [width(first + round(fraction * span)) for fraction in (0, .25, .5, .75, 1)]
+    if max(widths[1], widths[3]) >= widths[0] * .4 or widths[2] < widths[0] * .85:
+        raise RuntimeError(f"Unexpected front/side/back silhouettes: {widths}")
+    return widths
+
+
+def main(root, voice=None):
     viewer = read_json(root / "viewer.json")
     frames = viewer["frameCount"]
     fps = viewer["fps"]
@@ -30,30 +58,64 @@ def main(root):
     if scores["silhouette_iou"] < .94 or scores["rgb_mae_on_background"] > 3:
         raise RuntimeError(f"Front pose fell outside the comparison gates: {scores}")
 
+    face_samples(root)
+    phases = viewer.get("phases")
+    turn_widths = check_turn(root, phases[-1]) if phases else None
     movie = root / "paper-motion.mp4"
     with tempfile.TemporaryDirectory() as temp:
-        font = ImageFont.load_default(size=21)
+        font = (ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 21)
+                if phases else ImageFont.load_default(size=21))
         for index in range(frames):
-            shot = background(Image.open(root / "frames" / f"{index:03d}.png"))
+            with Image.open(root / "frames" / f"{index:03d}.png") as image:
+                shot = background(image)
+                if phases:
+                    bounds = image.getchannel("A").point(ALPHA).getbbox()
+                    if bounds and (bounds[0] == 0 or bounds[1] == 0 or
+                                   bounds[2] == shot.width or bounds[3] == shot.height):
+                        raise RuntimeError(f"Model touches the frame edge at frame {index}")
             canvas = Image.new("RGB", (shot.width, shot.height + 48), "#243247")
             canvas.paste(shot, (0, 48))
-            title = ("Front and oblique views", "Head tilt", "Hand wave")[index * 3 // frames]
-            ImageDraw.Draw(canvas).text((shot.width // 2, 24), title, font=font, fill="white", anchor="mm")
+            if phases:
+                phase = next(p for p in phases if p["start"] <= index < p["start"] + p["count"])
+                title = f"{phases.index(phase) + 1:02d} / {len(phases):02d}   {phase['label']}"
+            else:
+                title = ("Front and oblique views", "Head tilt", "Hand wave")[index * 3 // frames]
+            draw = ImageDraw.Draw(canvas)
+            draw.text((shot.width // 2, 24), title, font=font, fill="white", anchor="mm")
+            if phases and phase["id"] == "speech":
+                draw.text((shot.width // 2, canvas.height - 15), "VOICEVOX:ずんだもん",
+                          fill="#243247", font=font, anchor="ms")
             canvas.save(Path(temp) / f"{index:03d}.png", compress_level=1)
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-framerate", str(fps), "-i",
-                        str(Path(temp) / "%03d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                        "-crf", "19", "-movflags", "+faststart", str(movie)], check=True)
+        command = ["ffmpeg", "-nostdin", "-v", "error", "-n", "-framerate", str(fps), "-i",
+                   str(Path(temp) / "%03d.png")]
+        if voice:
+            path = voice / "zundamon.wav"
+            with wave.open(str(path)) as wav:
+                sample_rate = wav.getframerate()
+                duration = wav.getnframes() / sample_rate
+            if abs(duration - viewer["voiceSeconds"]) > .002:
+                raise ValueError("Speech WAV and phoneme durations differ")
+            delay = round(sample_rate * viewer["speechStartSeconds"])
+            command += ["-i", str(path), "-af", f"adelay={delay}S:all=1,apad",
+                        "-c:a", "aac", "-b:a", "128k", "-shortest"]
+        subprocess.run(command + ["-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                  "-crf", "19", "-movflags", "+faststart", str(movie)], check=True)
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(movie), "-f", "null", "-"],
                    check=True)
     probe = json.loads(subprocess.check_output(
-        ["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-         "stream=codec_name,nb_read_frames,width,height,avg_frame_rate", "-of", "json", str(movie)], text=True))
-    stream, = probe["streams"]
+        ["ffprobe", "-v", "error", "-count_frames", "-show_entries",
+         "stream=codec_name,codec_type,nb_read_frames,width,height,avg_frame_rate", "-of", "json", str(movie)],
+        text=True))
+    streams = {stream["codec_type"]: stream for stream in probe["streams"]}
+    stream = streams["video"]
     if int(stream["nb_read_frames"]) != frames or stream["avg_frame_rate"] != f"{fps}/1":
         raise RuntimeError(f"Unexpected video: {stream}")
+    if voice and (streams.get("audio", {}).get("codec_name") != "aac" or not int(streams["audio"]["nb_read_frames"])):
+        raise RuntimeError("No decoded AAC speech stream")
     write_json(root / "report.json", {"export": read_json(root / "export.json"), "viewer": viewer,
-                                      "front_comparison": scores, "video": stream})
+                                      "front_comparison": scores, "video": stream, "audio": streams.get("audio"),
+                                      "turn_widths_px": turn_widths})
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() if len(sys.argv) == 3 else None)

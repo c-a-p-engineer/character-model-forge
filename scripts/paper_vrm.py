@@ -8,7 +8,7 @@ import tempfile
 
 import addon_utils
 import bpy
-from PIL import ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rig import Renderer, local_png, write_json
@@ -16,6 +16,7 @@ from rig import Renderer, local_png, write_json
 HEIGHT = 1.6
 DEPTH_STEP = .00014
 ADDON = "VRM_Addon_for_Blender-release"
+EXPRESSIONS = ("blink", "happy", "surprised", "aa", "ih", "ou", "ee", "oh")
 REQUIRED = {"hips", "spine", "head"} | {
     side + bone for side in ("left", "right")
     for bone in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot")
@@ -91,13 +92,20 @@ def skeleton(renderer):
     return rig, mapping, world
 
 
-def plane(rig, name, path, origin, depth, bone, world):
+def plane(rig, name, path, origin, depth, bone, world, preset=None):
     texture = bpy.data.images.load(str(path), check_existing=True)
     width, height = texture.size
     x, y = origin
     points = [(x,y+height), (x+width,y+height), (x+width,y), (x,y)]
     data = bpy.data.meshes.new(name)
-    data.from_pydata([world(point, depth) for point in points], [], [(0, 1, 2, 3)])
+    visible = [world(point, depth) for point in points]
+    if preset:
+        center = world((x + width / 2, y + height / 2), 0)
+        vertices = [tuple(a + (b - a) * .001 for a, b in zip(center, point, strict=True))
+                    for point in visible]
+    else:
+        vertices = visible
+    data.from_pydata(vertices, [], [(0, 1, 2, 3)])
     uv = data.uv_layers.new()
     for loop, point in zip(data.loops, [(0,0), (1,0), (1,1), (0,1)], strict=True):
         uv.data[loop.index].uv = point
@@ -118,6 +126,55 @@ def plane(rig, name, path, origin, depth, bone, world):
     modifier = obj.modifiers.new("Paper skin", "ARMATURE")
     modifier.object = rig
 
+    if preset:
+        obj.shape_key_add(name="Basis")
+        shape = obj.shape_key_add(name=preset)
+        for vertex, point in zip(shape.data, visible, strict=True):
+            vertex.co = point
+        expression = getattr(rig.data.vrm_addon_extension.vrm1.expressions.preset, preset)
+        expression.is_binary = True
+        if preset in ("happy", "surprised"):
+            expression.override_mouth = "block"
+        binding = expression.morph_target_binds.add()
+        binding.node.mesh_object_name = obj.name
+        binding.index = shape.name
+        binding.weight = 1
+
+
+def expression_art(renderer, reference, temp, rig, world):
+    overlays = renderer.rig["face"]["overlays"]
+    blink = overlays["blink"]
+    plane(rig, "face-blink", local_png(renderer.root, blink["file"]), blink["origin"],
+          .0101, "head", world, "blink")
+    mouth = overlays["mouth"]
+    tile = renderer.tiles[mouth["file"]]
+    width, height = tile.size
+    x, y = mouth["origin"]
+    color = reference.getpixel((x + width // 2, y - 5))[:3]
+    shapes = {"happy": (34, 13), "surprised": (22, 26), "aa": (28, 22),
+              "ih": (29, 8), "ou": (12, 14), "ee": (28, 14), "oh": (17, 22)}
+    for index, (preset, (w, h)) in enumerate(shapes.items()):
+        patch = Image.new("RGB", (width * 2, height * 2), color)
+        draw = ImageDraw.Draw(patch)
+        cx, cy = width, height
+        if preset == "happy":
+            draw.polygon([(cx-w,cy-h),(cx,cy-3),(cx+w,cy-h),(cx+w-5,cy+2),
+                          (cx+12,cy+h),(cx-11,cy+h),(cx-w+6,cy+3)], fill="#49242a")
+            draw.polygon([(cx-w+8,cy-h+5),(cx,cy+1),(cx+w-8,cy-h+5),
+                          (cx+w-12,cy+2),(cx,cy+5),(cx-w+12,cy+2)], fill="#fff3e8")
+        else:
+            draw.ellipse((cx-w,cy-h,cx+w,cy+h), fill="#49242a")
+            if preset in ("ih", "ee"):
+                draw.rounded_rectangle((cx-w+5,cy-h+3,cx+w-5,cy+1), radius=3, fill="#fff3e8")
+            else:
+                draw.ellipse((cx-w*.55,cy,cx+w*.55,cy+h-3), fill="#da777c")
+        patch = patch.resize(tile.size, Image.Resampling.LANCZOS)
+        patch.putalpha(tile.getchannel("A"))
+        path = temp / f"face-{preset}.png"
+        patch.save(path)
+        plane(rig, f"face-{preset}", path, mouth["origin"], .0102 + index*.00004,
+              "head", world, preset)
+
 
 def finish_glb(raw, final):
     """Make alpha handling and source colors independent of viewer lighting."""
@@ -130,6 +187,15 @@ def finish_glb(raw, final):
     bones = vrm["humanoid"]["humanBones"]
     if vrm["specVersion"] != "1.0" or not REQUIRED <= bones.keys():
         raise ValueError("Export did not contain the required VRM 1.0 humanoid mapping")
+    presets = vrm["expressions"]["preset"]
+    for name in EXPRESSIONS:
+        binds = presets.get(name, {}).get("morphTargetBinds", [])
+        if len(binds) != 1:
+            raise ValueError(f"Missing expression binding: {name}")
+        bind = binds[0]
+        primitive, = gltf["meshes"][gltf["nodes"][bind["node"]]["mesh"]]["primitives"]
+        if "POSITION" not in primitive["targets"][bind["index"]]:
+            raise ValueError(f"Expression has no position morph target: {name}")
     for node in gltf["nodes"]:
         if "mesh" not in node:
             continue
@@ -143,7 +209,8 @@ def finish_glb(raw, final):
         if "baseColorTexture" not in material["pbrMetallicRoughness"]:
             raise ValueError("Paper material lacks a texture")
         material.setdefault("extensions", {})["KHR_materials_unlit"] = {}
-        material.update(alphaMode="MASK", alphaCutoff=.42, doubleSided=True)
+        material.update(alphaMode="MASK", alphaCutoff=.42,
+                        doubleSided=not material.get("name", "").startswith("face-"))
     if "KHR_materials_unlit" not in gltf["extensionsUsed"]:
         gltf["extensionsUsed"].append("KHR_materials_unlit")
     payload = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode()
@@ -187,6 +254,7 @@ def main():
                       mapping[part["parent"]], world)
             plane(rig, name, local_png(renderer.root, part["file"]), part["origin"],
                   DEPTH_STEP * part["z"], mapping[name], world)
+        expression_art(renderer, reference, temp, rig, world)
         for obj in bpy.context.scene.objects:
             obj.select_set(obj == rig or obj.parent == rig)
         raw = temp / "raw.vrm"
@@ -202,7 +270,7 @@ def main():
         "source": renderer.rig["source"], "humanoid_bones": bones, "skinned_meshes": meshes,
         "height_of_source_canvas_m": HEIGHT, "depth_step_m": DEPTH_STEP,
         "rest_pose": "VRM Add-on normalized rest pose", "alpha_cutoff": .42,
-        "reference_joints": reference_joints,
+        "reference_joints": reference_joints, "expression_presets": EXPRESSIONS,
     })
 
 

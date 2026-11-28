@@ -7,13 +7,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
+import { motionPlan, motionState } from "./motion.mjs";
+
 const out = resolve(process.argv[2]);
+const voiceDirectory = process.argv[3];
 const library = import.meta.dirname;
 const profile = await mkdtemp(join(tmpdir(), "forge-paper-chromium-"));
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
   const file = path === "/" ? join(library, "index.html")
-    : path === "/viewer.mjs" ? join(library, "viewer.mjs")
+    : ["/viewer.mjs", "/motion.mjs"].includes(path) ? join(library, path)
     : ["/paper-avatar.vrm", "/export.json"].includes(path) ? join(out, path)
     : /^\/node_modules\/[a-zA-Z0-9@_.\/-]+\.js$/.test(path) && path.split("/").every(p => p !== "..")
       ? join(library, path) : null;
@@ -100,6 +103,36 @@ async function verify() {
   await capture(join(out, "left.png"), -15);
   await capture(join(out, "right.png"), 15);
   await capture(join(out, "wave.png"), 0, -.06, 1, .15);
+  for (const preset of Object.keys(status.expressionChecks)) {
+    const data = await evaluate(`window.paperSequenceFrame(${JSON.stringify({ expressions: [preset] })})`);
+    await writeFile(join(out, `face-${preset}.png`), Buffer.from(data, "base64"));
+  }
+  if (voiceDirectory) {
+    const voice = JSON.parse(await readFile(join(voiceDirectory, "zundamon-timing.json"), "utf8"));
+    const fps = 24;
+    const plan = motionPlan(voice, fps);
+    const seen = new Set();
+    const frames = join(out, "frames");
+    await mkdir(frames);
+    for (const phase of plan.phases) {
+      for (let i = 0; i < phase.count; i++) {
+        const state = motionState(phase, i, fps, voice, plan.speechLead);
+        if (phase.id === "speech") for (const name of state.expressions) seen.add(name);
+        const data = await evaluate(`window.paperSequenceFrame(${JSON.stringify(state)})`);
+        await writeFile(join(frames, `${String(phase.start + i).padStart(3, "0")}.png`),
+          Buffer.from(data, "base64"));
+      }
+    }
+    if (!["aa", "ih", "ou", "ee", "oh"].every(name => seen.has(name))) {
+      throw new Error(`Speech fixture did not exercise all five vowels: ${[...seen]}`);
+    }
+    await writeFile(join(out, "viewer.json"), JSON.stringify({
+      ...status, independentViewer: "three-vrm 3.6.0 / three.js 0.180.0",
+      frameCount: plan.frames, fps, speechStartSeconds: plan.speechStartSeconds,
+      voiceSeconds: voice.duration_seconds, speechVisemes: [...seen].sort(), phases: plan.phases,
+    }, null, 2) + "\n");
+    return;
+  }
   const frames = join(out, "frames");
   await mkdir(frames);
   const count = 60;
@@ -120,7 +153,7 @@ async function verify() {
 
 try {
   const timeout = new Promise((_, reject) => {
-    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), 120000);
+    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), voiceDirectory ? 220000 : 120000);
   });
   await Promise.race([verify(), timeout]);
 } finally {

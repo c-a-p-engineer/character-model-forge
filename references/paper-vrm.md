@@ -20,19 +20,34 @@ Use a new output path for each run. The script checks the official ZIP against S
 
 | Output | Contents |
 | --- | --- |
-| `paper-avatar.vrm` | Embedded textures, 29 skinned mesh surfaces and 17 humanoid assignments. |
+| `paper-avatar.vrm` | Embedded textures, 37 skinned mesh surfaces, 17 humanoid assignments and eight expression presets. |
 | `export.json`, `viewer.json` | Source hash, source joint positions, viewer details, reference-stance angles and deformation checks. |
 | `comparison.png` | PNG rig reference, VRM reference stance, VRM default bind pose, left/right 15° and wave. |
-| `paper-motion.mp4` | Four-second, silent verification clip. Front to oblique, head tilt and hand wave. |
+| `paper-motion.mp4` | Verification clip. The two-argument command makes the four-second silent geometry review. Add a voice directory for the full-body, expression, speech and turn review. |
+| `expressions.png` | Viewer-rendered samples of the eight supported expression presets. |
 | `report.json` | Export statistics, viewer evidence, image comparison and decoded video metadata. |
 
 ## Verified result and limits
 
-Three.js 0.180.0 and three-vrm 3.6.0 independently loaded the VRM and found 29 skinned meshes using Chromium CPU rendering. Applying the normalized humanoid controls displaced an actual head vertex by about 0.059 m and hand vertex by about 0.357 m, then returned both to their original positions. The encoded MP4 decoded all 60 frames at 15 fps. The embedded glTF JSON and VRMC_vrm extension also validated against the published schemas. [glTF schema revision](https://github.com/KhronosGroup/glTF/tree/da88a3bbbe168cc728eddf71fa5e1915cc2c0629/specification/2.0/schema) · [VRM schema revision](https://github.com/vrm-c/vrm-specification/tree/94e82dd346fa6cf0337c4421728640e5252dd38e/specification/VRMC_vrm-1.0/schema)
+Three.js 0.180.0 and three-vrm 3.6.0 independently loaded the VRM and found 37 skinned meshes using Chromium CPU rendering. Applying the normalized humanoid controls displaced an actual head vertex by about 0.059 m and hand vertex by about 0.357 m, then returned both to their original positions. The original short geometry review uses 60 frames at 15 fps. The embedded glTF JSON and VRMC_vrm extension also validated against the published schemas. [glTF schema revision](https://github.com/KhronosGroup/glTF/tree/da88a3bbbe168cc728eddf71fa5e1915cc2c0629/specification/2.0/schema) · [VRM schema revision](https://github.com/vrm-c/vrm-specification/tree/94e82dd346fa6cf0337c4421728640e5252dd38e/specification/VRMC_vrm-1.0/schema)
 
 The Add-on moves the arms and legs into its normalized bind pose when exporting. This exports as the normal default model stance. The review viewer restores the reference arm and leg directions using the joint positions in `export.json`. Aligning both sets of joints and keeping the inferred joint caps behind the main planes raised the front silhouette IoU from 0.819 in the bind pose to 0.996 in the restored stance. The final mean absolute RGB difference is 1.57 on the common background (0–255 scale). Thin seams can remain in a moved joint or angled view.
 
-This prototype is for one fixture and the tested front and ±15° range. The model's geometry is planar and expressions, speech, profile and rear views remain future work. The existing narrated 2D suite is saved independently.
+This prototype covers one fixture. Front and ±15° retain the main illustrated surfaces. The full turn illustrates how the planar profile becomes very thin and how the reverse shows the mirrored front textures. A volumetric profile and rear artwork remain future work. The existing narrated 2D suite is saved independently.
+
+## Full-body and speech review
+
+Reuse `zundamon.wav` and `zundamon-timing.json` from the [saved baseline](baseline.md) or generate them using the [motion guide](motion-suite.md). Supply the directory containing those two files as the optional third argument.
+
+```bash
+bash scripts/run_paper_vrm.sh \
+  output/paper-addons/VRM_Addon_for_Blender-4_10_5.zip output/paper-vrm-motion \
+  output/suite-voice
+```
+
+The audio-enabled review is 370 frames at 24 fps, about 15.4 seconds. It demonstrates simultaneous head, torso, hand and leg movement, then smile, surprise and blinking, speech with five vowel shapes, and one 360° root rotation. The Japanese sample starts at 6.55 seconds. The turn starts at 11.92 seconds. The first and last render of the turn match. At 0°, 90°, 180°, 270° and 360° the measured silhouette widths are approximately 282, 8, 282, 7 and 282 pixels. The video checks the result from the loaded VRM. Its motion sequence is defined in the review viewer.
+
+The standard VRM expressions `blink`, `happy`, `surprised`, `aa`, `ih`, `ou`, `ee` and `oh` use skinned face overlay planes with binary shape keys. The viewer verified that each preset activates a morph target and changes the image. It also verified displacement of actual skinned vertices on the head, torso, both hands and both feet in one pose. The demo selects one vowel at a time from the VOICEVOX phoneme timing. The voice credit is `VOICEVOX:ずんだもん`. [Audio usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)
 
 ## Dependency and asset terms
 

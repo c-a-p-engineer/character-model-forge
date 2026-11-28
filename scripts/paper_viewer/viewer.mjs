@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin } from "@pixiv/three-vrm";
+import { fullBody } from "./motion.mjs";
 
 const loader = new GLTFLoader();
 loader.register(parser => new VRMLoaderPlugin(parser));
@@ -21,7 +22,7 @@ try {
 
   const manifest = await fetch("/export.json").then(response => response.json());
   const reference = manifest.reference_joints;
-  const names = ["head", ...["left", "right"].flatMap(side =>
+  const names = ["hips", "spine", "head", ...["left", "right"].flatMap(side =>
     ["UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"].map(name => side + name))];
   const bones = Object.fromEntries(names.map(name => [name, vrm.humanoid.getNormalizedBoneNode(name)]));
   if (names.some(name => !bones[name])) throw new Error("Required controls missing");
@@ -41,7 +42,9 @@ try {
   const head = part("head");
   const hand = part("hand_l");
 
-  function draw(angle) {
+  function draw(angle, margin = 1) {
+    camera.zoom = 1 / margin;
+    camera.updateProjectionMatrix();
     const azimuth = angle * Math.PI / 180;
     camera.position.set(3 * Math.sin(azimuth), .8, 3 * Math.cos(azimuth));
     camera.lookAt(0, .8, 0);
@@ -69,13 +72,24 @@ try {
     }
   }
 
-  function pose(tilt, wave, wrist) {
-    bones.head.rotation.z = tilt;
-    bones.rightUpperArm.rotation.z = neutral.rightUpperArm - .53 * wave;
-    bones.rightLowerArm.rotation.z = neutral.rightLowerArm - .40 * wave;
-    bones.rightHand.rotation.z = wrist;
+  const manager = vrm.expressionManager;
+  const presets = manifest.expression_presets;
+  const hipPosition = bones.hips.position.clone();
+  function update(state = {}) {
+    for (const name of names) bones[name].rotation.z = (neutral[name] ?? 0) + (state.angles?.[name] ?? 0);
+    const [x, y] = state.shift ?? [0, 0];
+    bones.hips.position.copy(hipPosition);
+    bones.hips.position.x += x;
+    bones.hips.position.y += y;
+    vrm.scene.rotation.y = state.turn ?? 0;
+    for (const preset of presets) manager.setValue(preset, Number(state.expressions?.includes(preset) ?? false));
     vrm.update(0);
     scene.updateMatrixWorld(true);
+  }
+
+  function pose(tilt, wave, wrist) {
+    update({ angles: { head: tilt, rightUpperArm: -.53 * wave,
+      rightLowerArm: -.40 * wave, rightHand: wrist } });
   }
 
   function vertex(mesh) {
@@ -99,6 +113,34 @@ try {
     pose(tilt, wave, wrist);
     return draw(angle);
   };
+  const neutralFrame = draw(0);
+  const expressionChecks = {};
+  for (const preset of presets) {
+    update({ expressions: [preset] });
+    const influence = part("face-" + preset).morphTargetInfluences[0];
+    const changedRender = draw(0) !== neutralFrame;
+    if (influence < .99 || !changedRender) throw new Error(`Expression failed: ${preset}`);
+    expressionChecks[preset] = { influence, changedRender };
+  }
+  update();
+  const movingParts = ["head", "torso", "hand_l", "hand_r", "foot_l", "foot_r"];
+  const stations = movingParts.map(name => vertex(part(name)));
+  update(fullBody(.39));
+  const simultaneousMovementM = Object.fromEntries(movingParts.map((name, i) =>
+    [name, stations[i].distanceTo(vertex(part(name)))]));
+  if (Object.values(simultaneousMovementM).some(distance => distance < .008)) {
+    throw new Error(`Whole-body pose did not move every sampled part: ${JSON.stringify(simultaneousMovementM)}`);
+  }
+  update();
+  const startTurn = draw(0, 1.075);
+  update({ turn: 2 * Math.PI });
+  const endsAtStart = draw(0, 1.075) === startTurn;
+  if (!endsAtStart) throw new Error("The full turn did not return to the initial render");
+  update();
+  window.paperSequenceFrame = state => {
+    update(state);
+    return draw(0, 1.075);
+  };
   window.paperStatus = {
     ready: true,
     title: vrm.meta.name,
@@ -109,6 +151,7 @@ try {
     headVertexDisplacementM: headChange,
     handVertexDisplacementM: handChange,
     resetErrorM: resetError,
+    expressionChecks, simultaneousMovementM, endsAtStart,
     referenceJointAnglesRad: neutral,
   };
 } catch (error) {
