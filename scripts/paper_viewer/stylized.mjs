@@ -101,6 +101,19 @@ try {
     scene.updateMatrixWorld(true);
   }
 
+  const studyHair = [...meshes.values()].filter(mesh => /hair|bang|cowlick|flyaway|lock|strand/i.test(mesh.name));
+  const studyMaterials = new Map();
+  function studyMaterial(material, mode) {
+    if (!studyMaterials.has(material)) studyMaterials.set(material, {});
+    const variants = studyMaterials.get(material);
+    if (!variants[mode]) {
+      variants[mode] = mode === "clay"
+        ? new THREE.MeshStandardMaterial({color:0x959cad,roughness:.85})
+        : new THREE.MeshBasicMaterial({color:material.color, map:material.map, side:material.side});
+    }
+    return variants[mode];
+  }
+
   function draw(state = {}) {
     update(state);
     const azimuth = (state.azimuth ?? 0)%360 * Math.PI/180;
@@ -111,12 +124,28 @@ try {
     }
     camera.zoom = state.focus ? 6.6 : state.face ? 2.55 : 1;
     camera.updateProjectionMatrix();
-    camera.position.copy(center).add(new THREE.Vector3(3*Math.sin(azimuth),.04,3*Math.cos(azimuth)));
+    const pitch = state.pitch ?? 0;
+    camera.position.copy(center).add(new THREE.Vector3(
+      3*Math.cos(pitch)*Math.sin(azimuth),.04+3*Math.sin(pitch),3*Math.cos(pitch)*Math.cos(azimuth)));
+    if (state.closeup) {
+      camera.zoom = 3.0;
+      camera.updateProjectionMatrix();
+    }
     camera.lookAt(center);
     const materials = new Set([...meshes.values()].flatMap(mesh => mesh.material));
     for (const mat of materials) mat.wireframe=Boolean(state.wire);
-    renderer.render(scene,camera);
-    return renderer.domElement.toDataURL("image/png").split(",")[1];
+    const swapped = (state.material ? studyHair : []).map(mesh => {
+      const original = mesh.material;
+      mesh.material = Array.isArray(original)
+        ? original.map(m => studyMaterial(m,state.material)) : studyMaterial(original,state.material);
+      return [mesh,original];
+    });
+    try {
+      renderer.render(scene,camera);
+      return renderer.domElement.toDataURL("image/png").split(",")[1];
+    } finally {
+      for (const [mesh,original] of swapped) mesh.material = original;
+    }
   }
 
   const probes = [

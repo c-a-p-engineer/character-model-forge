@@ -14,6 +14,7 @@ const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
 const stylized = process.argv.includes("--stylized");
 const speechOnly = process.argv.includes("--speech-only");
+const hairStudy = process.argv.includes("--hair-study");
 const stills = process.argv.includes("--stills");
 const bodyStudy = process.argv.includes("--body-study");
 const voiceDirectory = process.argv.slice(3).find(value => !value.startsWith("--"));
@@ -72,6 +73,30 @@ async function renderStylized(status) {
   async function render(path, state) {
     const data = await evaluate(`window.stylizedFrame(${JSON.stringify(state)})`);
     await writeFile(path, Buffer.from(data, "base64"));
+  }
+  if (hairStudy) {
+    const views = Object.fromEntries([0,45,90,135,180].map(angle =>
+      [`hair-${angle}`,{face:true,azimuth:angle}]));
+    Object.assign(views, {
+      "hair-top":{face:true,azimuth:15,pitch:1.38},
+      "hair-close":{face:true,azimuth:45,closeup:true},
+      "hair-wire":{face:true,azimuth:45,wire:true},
+    });
+    for (const angle of [0,45,180]) for (const material of ["clay","unlit"])
+      views[`hair-${angle}-${material}`] = {face:true,azimuth:angle,material};
+    for (const [id,state] of Object.entries(views)) await render(join(out,`${id}.png`),state);
+    const timeline = [];
+    if (!stills) for (let frame=0; frame<72; frame++) {
+      const motion=frame>=48 ? Math.sin((frame-48)/24*2*Math.PI) : 0;
+      const state={face:true,azimuth:frame<48 ? frame*7.5 : 30,
+        angles:{head:[0,.27*motion,.09*motion]},
+        hair:{hair_tuft:.14*motion,hair_tuft_mid:-.22*motion,hair_tuft_tip:.24*motion}};
+      const filename=`hair-motion-${String(frame).padStart(3,"0")}.png`;
+      await render(join(out,filename),state);
+      timeline.push(filename);
+    }
+    await writeFile(join(out,"hair-viewer.json"),JSON.stringify({...status,views:Object.keys(views),timeline},null,2)+"\n");
+    return;
   }
   for (const [id, pose] of Object.entries(poses)) await render(join(out,`${id}.png`),pose);
   if (stills) {

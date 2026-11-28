@@ -6,10 +6,19 @@ import unittest
 from PIL import Image, ImageDraw
 
 from stylized_surface import counts, lock_section
-from stylized_views import fit_rear_hair, fit_visible_cheeks, load_views
+from stylized_views import fit_rear_hair, fit_rear_width, fit_visible_cheeks, load_views
 
 
 class ViewFitTests(unittest.TestCase):
+    def test_rear_width_ignores_alpha_fringe_and_limits_correction(self):
+        front = Image.new("L", (100, 20))
+        rear = Image.new("L", (100, 20), 160)
+        ImageDraw.Draw(front).rectangle((20, 5, 79, 14), fill=240)
+        ImageDraw.Draw(rear).rectangle((26, 5, 73, 14), fill=240)
+        registration = {"vertical_scale": 1., "vertical_translation_px": 0.}
+        self.assertEqual(fit_rear_width(rear, registration, front, 10), .82)
+        self.assertEqual(fit_rear_width(rear, registration, front, 16), 1.)
+
     def test_scale_alignment_changes_back_depth_only(self):
         front={"image":"front.png","landmarks":{"crown":[50,10],"floor":[50,90],"chin":[50,40]}}
         side={"image":"side.png","landmarks":{"crown":[45,20],"floor":[45,180],"chin":[45,80]},

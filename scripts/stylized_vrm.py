@@ -19,7 +19,7 @@ from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
 from stylized_surface import DENSITIES, counts, lock_section, material_style
 from stylized_face_flow import orbital_depth, orbital_guides, orbital_rows, rear_hair_offset
-from stylized_views import fit_rear_hair, fit_visible_cheeks, load_views
+from stylized_views import fit_rear_width, fit_rear_hair, fit_visible_cheeks, load_views
 
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
 GUIDE_HEIGHT = 650
@@ -195,6 +195,12 @@ class Model:
                 side = Vector((1,0,0))
             forward = side.cross(axis)
             row=[]
+            # Thin large lens sections while preserving more support at the root
+            # and leaving already-thin strands and the animated tuft intact.
+            if lens and getattr(self, "refine_hair", False) and name != "Cowlick":
+                position = i / (len(locations) - 1)
+                thickness = .85 - .30 * smooth(.12, .85, position)
+                rd -= max(0., rd - 5.) * (1. - thickness)
             for j in range(samples):
                 angle=2*pi*j/samples
                 width,depth=max(.1,rx),max(.1,rd)
@@ -232,17 +238,20 @@ class Model:
             rings.append(row)
         return self.rings("Head",rings,"skin",lambda p: weights("head"),len(angles))
 
-    def flowed_cap(self, controls, influence):
+    def flowed_cap(self, controls, influence, posterior_width=None):
         _,steps=counts(88,11,self.budget,"body")
         # The rear has eleven grooves. Keep enough samples across each groove.
         samples=112
         rings=[]
         for x,y,d,rx,rd in interpolate(controls,steps):
             row=[]
+            width = posterior_width(y) if posterior_width else 1.
             for col in range(samples):
                 angle=2*pi*col/samples
                 radial,hem=rear_hair_offset(y,angle)
-                row.append((x+(rx+radial)*cos(angle),y+hem,d+(rd+radial)*sin(angle)))
+                rear_blend = smooth(0., .80, -sin(angle))
+                section = 1. + (width - 1.) * rear_blend
+                row.append((x+(rx+radial)*section*cos(angle),y+hem,d+(rd+radial)*sin(angle)))
             rings.append(row)
         return self.rings("Flowed hair cap",rings,"hair",influence,samples)
 
@@ -336,7 +345,15 @@ def build_head(model, source, annotation, output, views, alignment):
         (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)]
     nape=fit_rear_hair(nape,views,alignment,GUIDE_HEIGHT)
     if model.detailed_flow:
-        model.flowed_cap(nape,head)
+        posterior_width = None
+        if model.refine_hair and "rear" in views:
+            front_alpha, rear_alpha = views["front"][1], views["rear"][1]
+            def posterior_width(y):
+                observed = fit_rear_width(rear_alpha, alignment["rear"], front_alpha,
+                                          y * front_alpha.height / GUIDE_HEIGHT)
+                confidence = smooth(45., 75., y) * (1. - smooth(214., 230., y))
+                return 1. + confidence * (observed - 1.)
+        model.flowed_cap(nape,head,posterior_width)
     else:
         model.lathe("Rear hair volume",nape,"hair",head,64,steps=8)
     for side in (-1,1):
@@ -520,6 +537,8 @@ def main():
     parser.add_argument("--views",type=Path)
     parser.add_argument("--fit-front-face",action="store_true")
     parser.add_argument("--facial-flow-detail",action="store_true")
+    parser.add_argument("--refine-hair",action="store_true")
+    parser.add_argument("--rear-hair-pigment",action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if args.style=="mtoon" and not args.uv_atlas:
         parser.error("MToon requires UV atlases for the illustration colors")
@@ -537,6 +556,7 @@ def main():
     vrm.meta.vrm_name = "Blonde red eyes — Stylized 3D"
     model = Model(renderer,rig,world,args.budget,args.lens_locks)
     model.detailed_flow=args.facial_flow_detail
+    model.refine_hair=args.refine_hair
     detail = json.loads((Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes/rig-4heads-detail.json").read_text())
     transcription(model,detail)
     path = args.output.resolve()
@@ -555,7 +575,12 @@ def main():
     build_body(model)
     if args.uv_atlas:
         from stylized_atlas import paint_atlases
-        painted=paint_atlases(model,source,PALETTE,path)
+        rear_reference = None
+        if args.rear_hair_pigment:
+            if not model.refine_hair or "rear" not in views:
+                parser.error("--rear-hair-pigment requires --refine-hair and a rear view")
+            rear_reference = (args.views.parent / views["rear"][0]["image"], alignment["rear"])
+        painted=paint_atlases(model,source,PALETTE,path,rear_reference)
     else:
         painted=paint_volumes(model,source,linear)
     joints = {bone.name: [bone.head_local.x,bone.head_local.z,-bone.head_local.y]

@@ -1,0 +1,5 @@
+{
+  "front": {"image": "blonde-red-eyes-4heads.png", "landmarks": {"crown": [507, 17], "floor": [512, 1521], "hair_hem": [510, 548]}},
+  "side": {"image": "blonde-red-eyes-4heads-side.png", "facing": "right", "depth_axis_x": 486, "landmarks": {"crown": [540, 10], "floor": [530, 1507], "hair_hem": [448, 548]}},
+  "rear": {"image": "blonde-red-eyes-4heads-back.png", "landmarks": {"crown": [506, 15], "floor": [506, 1510], "hair_hem": [506, 552]}}
+}

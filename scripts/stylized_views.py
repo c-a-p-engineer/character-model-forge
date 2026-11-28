@@ -130,3 +130,22 @@ def fit_visible_cheeks(controls, source, coordinate_size, skin_anchor, mouth_mas
         measurements.append({"row":y,"visible_half_width_px":observed,"template_px":half,
                              "fitted_px":round(half+shift,2)})
     return fitted,measurements
+
+
+def fit_rear_width(alpha, registration, front_alpha, source_y):
+    """Bound a posterior-width correction using matched head silhouette rows."""
+    def width(mask, row):
+        if not 0 <= row < mask.height:
+            return 0
+        box = mask.crop((0, row, mask.width, row + 1)).point(
+            lambda value: 255 if value >= 200 else 0
+        ).getbbox()
+        return box[2] - box[0] if box else 0
+
+    scale = registration["vertical_scale"]
+    rear_y = (source_y - registration["vertical_translation_px"]) / scale
+    front_width = width(front_alpha, round(source_y))
+    rear_width = width(alpha, round(rear_y))
+    if min(front_width, rear_width) < front_alpha.width * .15:
+        return 1.
+    return max(.82, min(1., rear_width * scale / front_width))

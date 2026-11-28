@@ -26,7 +26,12 @@ def bake_grid(positions, normals, width, height):
     return sample(positions),sample(normals)
 
 
-def paint_atlases(model, source, palette, output):
+def paint_atlases(model, source, palette, output, rear_reference=None):
+    rear_pixels = None
+    if rear_reference:
+        rear_path, rear_registration = rear_reference
+        with Image.open(rear_path) as rear_image:
+            rear_pixels = np.asarray(rear_image.convert("RGBA"), dtype=float)
     swatch_dir=output/"atlases"
     swatch_dir.mkdir(exist_ok=True)
     image=source.resize((768,1152),Image.Resampling.LANCZOS)
@@ -71,6 +76,27 @@ def paint_atlases(model, source, palette, output):
                     fade=ramp(65.,113.,height)*(1.-ramp(222.,232.,height))
                     # An inferred low-contrast pigment line shares the mesh groove.
                     baked[i,j]-=np.array([15.,19.,20.])*valley*mask*fade
+            if rear_pixels is not None:
+                h, w = rear_pixels.shape[:2]
+                tx = np.clip(np.rint((1 - xyz[:,:,0] / model.guide_width) * w).astype(int),0,w-1)
+                mapped_y = xyz[:,:,1] * source.height / model.guide_height
+                ty = np.rint((mapped_y - rear_registration["vertical_translation_px"]) /
+                             rear_registration["vertical_scale"]).astype(int)
+                observed = rear_pixels[np.clip(ty,0,h-1),tx]
+                red,green,blue,alpha = np.moveaxis(observed,-1,0)
+                # Copy pigment only on back-facing, opaque, warm-colored texels.
+                # Hair texture contributes detail but retains the Forge palette.
+                opaque = np.clip((alpha-198)/42,0,1)
+                inside = ((ty>=0)&(ty<h))*opaque
+                warm = np.clip((red-green-2)/22,0,1)*np.clip((green-blue-6)/24,0,1)
+                facing = np.clip((normal[:,:,1]-.30)/.55,0,1)
+                tone = np.clip((green-207)/72,-.90,.48)
+                pigment = inside*warm*facing*tone
+                # Soften the mask boundaries in UV space to avoid broken ink
+                # segments, aliasing and cutout seams at the temples.
+                field = Image.fromarray(np.rint((pigment+1)*127.5).astype("uint8"))
+                smooth_pigment = np.asarray(field.filter(ImageFilter.GaussianBlur(1.25)))/127.5-1
+                baked += smooth_pigment[:,:,None]*np.array([13.,17.,16.])
             np.clip(baked,0,255,out=baked)
         # Pad the texture seam with the same periodic column from either side.
         baked[:,-1]=baked[:,0]
