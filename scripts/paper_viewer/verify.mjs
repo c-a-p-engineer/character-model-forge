@@ -13,6 +13,7 @@ import { motionPlan, motionState, vowels } from "./motion.mjs";
 const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
 const stylized = process.argv.includes("--stylized");
+const speechOnly = process.argv.includes("--speech-only");
 const voiceDirectory = process.argv.slice(3).find(value => !value.startsWith("--"));
 const library = import.meta.dirname;
 const profile = await mkdtemp(join(tmpdir(), "forge-paper-chromium-"));
@@ -164,6 +165,12 @@ async function verify() {
     await renderStylized(status);
     return;
   }
+  if (await evaluate("typeof window.hybridView === 'function'")) {
+    for (const angle of [0, 45, 90, 180, 270]) {
+      const frame = await evaluate(`window.hybridView(${angle})`);
+      await writeFile(join(out,`hybrid-${angle}.png`),Buffer.from(frame,"base64"));
+    }
+  }
   const bindPose = await evaluate("window.paperBindFrame()");
   await writeFile(join(out, "bind-pose.png"), Buffer.from(bindPose, "base64"));
   await capture(join(out, "front.png"), 0);
@@ -193,7 +200,7 @@ async function verify() {
       for (let frame=0; frame<framesPerCase; frame++) {
         const p = frame / (framesPerCase-1);
         const payload = JSON.stringify(state(p));
-        const base64 = await evaluate(`window.paperSequenceFrame(${payload}, 1.24)`);
+        const base64 = await evaluate(`window.paperSequenceFrame(${payload}, ${status.jointMargin ?? 1.24})`);
         const filename = `${String(index++).padStart(3, "0")}.png`;
         await writeFile(join(cases, filename), Buffer.from(base64, "base64"));
         if ([0,3,6,9,12].includes(frame)) {
@@ -212,10 +219,12 @@ async function verify() {
     const voice = JSON.parse(await readFile(join(voiceDirectory, "zundamon-timing.json"), "utf8"));
     const fps = 24;
     const plan = motionPlan(voice, fps);
+    const phases = speechOnly ? plan.phases.filter(phase => phase.id === "speech")
+      .map(phase => ({ ...phase,start:0 })) : plan.phases;
     const seen = new Set();
     const frames = join(out, "frames");
     await mkdir(frames);
-    for (const phase of plan.phases) {
+    for (const phase of phases) {
       for (let i = 0; i < phase.count; i++) {
         const state = motionState(phase, i, fps, voice, plan.speechLead);
         if (phase.id === "speech") for (const name of state.expressions) seen.add(name);
@@ -229,8 +238,9 @@ async function verify() {
     }
     await writeFile(join(out, "viewer.json"), JSON.stringify({
       ...status, independentViewer: "three-vrm 3.6.0 / three.js 0.180.0",
-      frameCount: plan.frames, fps, speechStartSeconds: plan.speechStartSeconds,
-      voiceSeconds: voice.duration_seconds, speechVisemes: [...seen].sort(), phases: plan.phases,
+      frameCount: speechOnly ? phases[0].count : plan.frames, fps,
+      speechStartSeconds: speechOnly ? plan.speechLead : plan.speechStartSeconds,
+      voiceSeconds: voice.duration_seconds, speechVisemes: [...seen].sort(), phases,
     }, null, 2) + "\n");
     return;
   }

@@ -156,7 +156,7 @@ def spaced(values, start, stop, minimum):
     return [*result, stop]
 
 
-def trunk_mesh(image, origin, pivot, shoulders):
+def trunk_mesh(image, origin, pivot, shoulders, head_detail=False):
     """A shared torso/neck/head surface with garment weights near shoulders and hips."""
     x0,y0=origin; x1,y1=x0+image.width,y0+image.height
     neck=pivot["head"]; center=neck[0]
@@ -165,6 +165,8 @@ def trunk_mesh(image, origin, pivot, shoulders):
     neck_r=scale*.09
     # Topology is sparse in the rigid face and trunk, dense where weights change.
     xs={x0,x1,center}; ys={y0,y1}
+    if head_detail:
+        ys.update(y0+(neck[1]-y0)*fraction for fraction in (.2,.4,.6,.8))
     for side in "lr":
         cuff=pivot["arm_"+side]; shoulder=shoulders[side]; hip=pivot["thigh_"+side]
         for value in (cuff[0],shoulder[0],hip[0]):

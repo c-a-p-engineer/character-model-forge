@@ -15,6 +15,12 @@ try {
   const scene = new THREE.Scene();
   scene.add(vrm.scene);
   const manifest = await fetch("/export.json").then(response => response.json());
+  if (manifest.backing_shading === "mtoon") {
+    const lamp = new THREE.DirectionalLight(0xffffff,2.3);
+    lamp.position.set(-1,2,3);
+    scene.add(lamp,new THREE.AmbientLight(0xffffff,1.1));
+  }
+
   const [artWidth, artHeight] = manifest.source_canvas_px ?? [1024,1536];
   const halfWidth = .8 * artWidth / artHeight;
   const camera = new THREE.OrthographicCamera(-halfWidth, halfWidth, .8, -.8, .01, 10);
@@ -223,6 +229,13 @@ try {
   const endsAtStart = draw(0, 1.075) === startTurn;
   if (!endsAtStart) throw new Error("The full turn did not return to the initial render");
   update();
+  const armReach = side => {
+    const [shoulder,elbow,wrist] = ["UpperArm","LowerArm","Hand"].map(part =>
+      new THREE.Vector3().fromArray(reference[side+part]));
+    return Math.abs(shoulder.x)+shoulder.distanceTo(elbow)+elbow.distanceTo(wrist)+.11;
+  };
+  const jointMargin = manifest.profile === "hybrid"
+    ? Math.max(1.24, Math.max(armReach("left"),armReach("right"))/(halfWidth*.94)) : 1.24;
   window.paperSequenceFrame = (state, margin = 1.075) => {
     update(state);
     return draw(0, margin);
@@ -230,7 +243,8 @@ try {
   let geometry;
   const localVertex = (mesh,i) => vrm.scene.worldToLocal(vertex(mesh,i));
   window.paperJointMetrics = state => {
-    if (!geometry) { update(); geometry=prepareGeometry(meshes,localVertex); }
+    if (!geometry) { update(); geometry=prepareGeometry(meshes.filter(mesh => typeof mesh.material?.name === "string" &&
+      !mesh.material.isMToonMaterial && !mesh.material.name.startsWith("relief-")),localVertex); }
     update(state);
     const names = ["neck","leftUpperArm","rightUpperArm","leftLowerArm","rightLowerArm","leftHand","rightHand",
       "leftUpperLeg","rightUpperLeg","leftLowerLeg","rightLowerLeg","leftFoot","rightFoot"];
@@ -242,8 +256,14 @@ try {
     }));
     return {...geometryMetrics(geometry,localVertex),probes};
   };
+  if (manifest.profile === "hybrid") {
+    const rear = draw(180);
+    if (rear === neutralFrame || draw(90) === draw(0))
+      throw new Error("Hybrid angle renders did not change");
+    window.hybridView = angle => { update(); return draw(angle,1.18); };
+  }
   window.paperStatus = {
-    ready: true,
+    ready: true, jointMargin,
     title: vrm.meta.name,
     renderer: renderer.getContext().getParameter(
       renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL

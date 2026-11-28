@@ -270,7 +270,7 @@ def expression_art(renderer, reference, temp, rig, world):
               "head", world, preset)
 
 
-def finish_glb(raw, final):
+def finish_glb(raw, final, shading='unlit', profile='paper'):
     """Make alpha handling and source colors independent of viewer lighting."""
     buffer = raw.read_bytes()
     magic, version, size, json_size, chunk = struct.unpack_from("<4sIII4s", buffer)
@@ -304,7 +304,25 @@ def finish_glb(raw, final):
             raise ValueError("Paper material lacks a texture")
         material.setdefault("extensions", {})["KHR_materials_unlit"] = {}
         material.update(alphaMode="MASK", alphaCutoff=.42,
-                        doubleSided=not material.get("name", "").startswith("face-"))
+                        doubleSided=profile == "paper" and not material.get("name", "").startswith("face-"))
+        if material.get("name","").startswith("relief-"):
+            material.update(alphaMode="OPAQUE",doubleSided=False)
+            material.pop("alphaCutoff",None)
+            if shading == "mtoon":
+                extensions = material["extensions"]
+                extensions.pop("KHR_materials_unlit")
+                extensions["VRMC_materials_mtoon"] = {
+                    "specVersion":"1.0","transparentWithZWrite":False,"renderQueueOffsetNumber":0,
+                    "shadeColorFactor":[.66,.64,.71],"shadingShiftFactor":-.12,
+                    "shadingToonyFactor":.82,"giEqualizationFactor":.9,
+                    "shadeMultiplyTexture":material["pbrMetallicRoughness"]["baseColorTexture"].copy(),
+                    "outlineWidthMode":"worldCoordinates",
+                    "outlineWidthFactor":.0008 if material["name"]=="relief-torso" else .00035,
+                    "outlineColorFactor":[.16,.12,.15],"outlineLightingMixFactor":.2,
+                }
+                if "VRMC_materials_mtoon" not in gltf["extensionsUsed"]:
+                    gltf["extensionsUsed"].append("VRMC_materials_mtoon")
+
     # Alpha tiles use their full UV rectangle. Repeat sampling can pull opaque
     # pixels from the opposite edge into a transparent row.
     for sampler in gltf["samplers"]:
@@ -319,15 +337,20 @@ def finish_glb(raw, final):
     return len(gltf["meshes"]), sorted(bones)
 
 
-def continuous_surfaces(renderer, reference, temp, rig, world, mapping, pivot, shoulders, hair_path):
+def continuous_surfaces(renderer, reference, temp, rig, world, mapping, pivot, shoulders, hair_path,
+                        relief_builder=None):
     def surface(name, ids, depth, topology, hidden_root=None):
         image, origin = joints.composite(renderer, ids, reference, hidden_root)
         path = temp / (name + ".png")
         image.save(path)
-        plane(rig, name, path, origin, depth, None, world, topology=topology(image, origin))
+        mesh = topology(image, origin)
+        plane(rig, name, path, origin, depth, None, world, topology=mesh)
+        if relief_builder:
+            head_limit = pivot["head"][1]-origin[1] if name == "torso" else None
+            relief_builder(rig,name,image,origin,mesh,depth,world,temp,head_limit)
 
     surface("torso", ("torso","head"), DEPTH_STEP*40,
-            lambda image, origin: joints.trunk_mesh(image, origin, pivot, shoulders))
+            lambda image, origin: joints.trunk_mesh(image, origin, pivot, shoulders, head_detail=relief_builder is not None))
     names = {"head":"torso", "torso":"torso"}
     for side in "lr":
         for family, parts, depth in (("arm", ("arm","forearm","hand"), 25),
@@ -352,7 +375,14 @@ def main():
     for name in ("model", "addon_dir", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--legacy", action="store_true")
+    parser.add_argument("--profile",choices=("paper","hybrid"),default="paper")
+    parser.add_argument("--shading",choices=("unlit","mtoon"),default="unlit")
+    parser.add_argument("--metadata",type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    if args.profile == "hybrid" and args.legacy:
+        parser.error("The legacy generator is only available on the paper profile")
+    if args.shading == "mtoon" and args.profile != "hybrid":
+        parser.error("MToon backing requires the hybrid profile")
     output = args.output.resolve()
     renderer = Renderer(args.model.resolve())
     if args.legacy and renderer.rig["id"] != "blonde-red-eyes-4heads":
@@ -363,13 +393,32 @@ def main():
     if bpy.app.version != (4, 3, 2) or not addon or tuple(addon.bl_info["version"]) != (4, 10, 5):
         raise RuntimeError("Expected Blender 4.3.2 and VRM Add-on 4.10.5")
     rig, mapping, world, pivot, shoulders, hair_path = skeleton(renderer, args.legacy)
+    meta = rig.data.vrm_addon_extension.vrm1.meta
+    if args.profile == "hybrid":
+        meta.vrm_name = renderer.rig["id"]+" — Hybrid VRM"
+    if args.metadata:
+        entries = json.loads(args.metadata.read_text())
+        allowed = {"avatar_permission","allow_redistribution","modification","other_license_url",
+                   "commercial_usage","credit_notation","copyright_information"}
+        if not isinstance(entries,dict) or entries.keys()-allowed:
+            raise ValueError("Metadata fields must be chosen from: "+", ".join(sorted(allowed)))
+        for key,value in entries.items():
+            setattr(meta,key,value)
+    relief = {}
+    attach = None
+    if args.profile == "hybrid":
+        from hybrid_vrm import attach_relief
+
+        def attach(rig,name,*parameters):
+            relief[name] = attach_relief(rig,name,*parameters)
+
     reference, _ = renderer.render({})
     reference.save(output / "reference.png")
     with tempfile.TemporaryDirectory() as directory:
         temp = Path(directory)
         merged = None
         if not args.legacy:
-            merged = continuous_surfaces(renderer, reference, temp, rig, world, mapping, pivot, shoulders, hair_path)
+            merged = continuous_surfaces(renderer, reference, temp, rig, world, mapping, pivot, shoulders, hair_path, attach)
         else:
             for part in renderer.parts:
                 name = part["id"]
@@ -402,7 +451,7 @@ def main():
                                           armature_object_name=rig.name, export_only_selections=True)
         if result != {"FINISHED"} or not raw.is_file():
             raise RuntimeError(f"VRM export failed: {result}")
-        meshes, bones = finish_glb(raw, output / "paper-avatar.vrm")
+        meshes, bones = finish_glb(raw, output / "paper-avatar.vrm", args.shading, args.profile)
     reference_joints = {bone.name: [bone.head_local.x, bone.head_local.z, -bone.head_local.y]
                         for bone in rig.data.bones}
     def probe(point):
@@ -419,7 +468,7 @@ def main():
     head_part = next(part for part in renderer.parts if part["id"] == "head")
     head_top = head_part["origin"][1]
     head_x, head_y = pivot["head"]
-    sample_sites["head"] = probe((head_x, head_top + (head_y-head_top)*.4))
+    sample_sites["head"] = probe((head_x, head_top + (head_y-head_top)*(.25 if relief else .4)))
     sample_sites["torso"] = cuff_probes["chest"]
     for side in "lr":
         sample_sites["hand_"+side] = probe(joints.mix(pivot["forearm_"+side],pivot["hand_"+side],1.35))
@@ -438,6 +487,7 @@ def main():
         "shirt_probes": cuff_probes,
         "merged_surfaces": merged, "sample_sites": sample_sites,
         "source_canvas_px": renderer.rig["canvas"],
+        "profile":args.profile, "backing_shading":args.shading, "relief":relief,
     })
 
 

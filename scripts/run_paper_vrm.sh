@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# -lt 2 ]]; then
-    echo "Usage: bash scripts/run_paper_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [VOICE_DIRECTORY] [--rig GUIDE] [--joints] [--legacy]" >&2
+    echo "Usage: bash scripts/run_paper_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [VOICE_DIRECTORY] [--rig GUIDE] [--joints] [--legacy] [--profile paper|hybrid] [--shading unlit|mtoon] [--metadata JSON]" >&2
     exit 2
 fi
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -24,8 +24,16 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --legacy)
-            export_options=(--legacy)
+            export_options+=(--legacy)
             shift
+            ;;
+        --profile|--shading)
+            export_options+=("$1" "${2:?Missing option value}")
+            shift 2
+            ;;
+        --metadata)
+            export_options+=("$1" "$(realpath -e -- "${2:?Missing metadata path}")")
+            shift 2
             ;;
         *)
             if [[ "$1" == -* || ${#voice[@]} != 0 ]]; then

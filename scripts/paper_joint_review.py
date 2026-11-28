@@ -78,6 +78,8 @@ def quality(root):
             if bounds and (bounds[0] == 0 or bounds[1] == 0 or
                            bounds[2] == image.width or bounds[3] == image.height):
                 clipped.append(path.name)
+    if clipped and read_json(root/"export.json").get("profile") == "hybrid":
+        raise RuntimeError(f"Hybrid test frame clipping: {clipped}")
     contact_sheet(tiles,root/"joint-poses.png",columns=4)
     return {"neutral":fidelity,"fps":viewer["fps"],"frames":viewer["frameCount"],
             "cases":list(dict.fromkeys(c["id"] for c in checks)), "probe_radius_px":radius,

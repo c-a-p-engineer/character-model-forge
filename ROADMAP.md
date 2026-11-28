@@ -121,6 +121,10 @@ The initial scope was to build one volumetric model from the existing four-head 
 
 The [front refinement and VOICEVOX review](references/stylized-vrm.md#front-refinement-and-voicevox) adds tapered bangs, revised eye shaping, surface-aligned shirt folds and the five VRM vowel expressions. Next, measure local silhouette fidelity around the bangs and cheeks and compare interpolated vowel transitions with the current phoneme-aligned speech baseline.
 
+### Hybrid VRM quality checkpoint
+
+The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.
+
 ## v1.0 — Multi-backend Character Model Forge
 
 - [ ] Unified agent entry point and backend selection based on environment, intended motion and fidelity.
