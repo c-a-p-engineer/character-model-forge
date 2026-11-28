@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 import { jointCases } from "./joint_motion.mjs";
-import { motionPlan, motionState } from "./motion.mjs";
+import { motionPlan, motionState, vowels } from "./motion.mjs";
 
 const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
@@ -91,8 +91,35 @@ async function renderStylized(status) {
       await render(join(frames,filename),pose(i/(count-1)));
     }
   }
+  const fps = 18;
+  const speech = voiceDirectory ? JSON.parse(await readFile(join(voiceDirectory,"zundamon-timing.json"),"utf8")) : null;
+  let speechReport;
+  if (speech) {
+    const leadFrames = 6;
+    if (!(speech.duration_seconds > 0) || !speech.credit)
+      throw new Error("Speech timing must include a positive duration and credit");
+    const count = leadFrames+Math.ceil((speech.duration_seconds+.4)*fps);
+    const sequence = [];
+    chapters.push({ id:"speech",label:"ずんだもんの発話・口パク",start:index,count });
+    speechReport = { startSeconds:(index+leadFrames)/fps, durationSeconds:speech.duration_seconds,
+      credit:speech.credit, sequence };
+    for (let frame=0; frame<count; frame++) {
+      const time = (frame-leadFrames)/fps;
+      const viseme = time>=0 && time<speech.duration_seconds
+        ? motionState({id:"speech",count},frame-leadFrames,fps,speech,0).expressions[0] : undefined;
+      sequence.push(viseme ?? null);
+      const filename = `${String(index++).padStart(3,"0")}.png`;
+      await render(join(frames,filename),{face:true,viseme,angles:{
+        head:[0,time>0 && time<speech.duration_seconds ? .043*Math.sin(2*time) : 0,0],
+      }});
+    }
+    if (!Object.values(vowels).every(name => sequence.includes(name)) ||
+        sequence[0] !== null || sequence.at(-1) !== null) {
+      throw new Error("Speech must exercise all vowels and reset the mouth in silence");
+    }
+  }
   await writeFile(join(out,"stylized-viewer.json"), JSON.stringify({
-    ...status, fps:18, frameCount:index, chapters,
+    ...status, fps, frameCount:index, chapters, speech:speechReport,
   },null,2)+"\n");
 }
 

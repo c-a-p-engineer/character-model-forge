@@ -119,7 +119,7 @@ The initial scope was to build one volumetric model from the existing four-head 
 3. Verify shoulder raise, elbow and knee bend, head turn and blink. Save the VRM, pose sheet, motion clip and replay command. Add speech and detailed cloth or hair deformation in a follow-up pass.
 4. Compare the front render with the source and Paper VRM. Use the same pose names where applicable. Report any visible distortion and identify inferred depth features separately from observable source details.
 
-Next, refine the frontal bangs, eye silhouette and T-shirt against the reference. Then add standard vowel expressions and rerun the existing speech review with the 3D model.
+The [front refinement and VOICEVOX review](references/stylized-vrm.md#front-refinement-and-voicevox) adds tapered bangs, revised eye shaping, surface-aligned shirt folds and the five VRM vowel expressions. Next, measure local silhouette fidelity around the bangs and cheeks and compare interpolated vowel transitions with the current phoneme-aligned speech baseline.
 
 ## v1.0 — Multi-backend Character Model Forge
 

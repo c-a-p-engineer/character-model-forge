@@ -52,12 +52,14 @@ try {
       scene.updateMatrixWorld(true);
     }
   }
+  const visemes = ["aa","ih","ou","ee","oh"];
   function update(state = {}) {
     for (const name of controls) {
       const [x,y,z] = state.angles?.[name] ?? [0,0,0];
       bones[name].rotation.set(x,y,(neutral[name] ?? 0)+z,"ZYX");
     }
     vrm.expressionManager.setValue("blink",state.blink ?? 0);
+    for (const name of visemes) vrm.expressionManager.setValue(name,Number(name === state.viseme));
     vrm.update(0);
     scene.updateMatrixWorld(true);
   }
@@ -107,19 +109,32 @@ try {
   }
   const open = draw({face:true});
   const blink = draw({face:true,blink:1});
-  const blinkBinds = [...meshes.values()].reduce((sum,mesh) =>
+  const activeBinds = () => [...meshes.values()].reduce((sum,mesh) =>
     sum+(mesh.morphTargetInfluences ?? []).filter(influence => influence>.99).length,0);
+  const blinkBinds = activeBinds();
   if (blinkBinds !== manifest.blink_bind_count || open === blink || open !== draw({face:true})) {
     throw new Error(`Blink failed: ${blinkBinds} active binds`);
+  }
+  const seen = new Set([open,blink]);
+  const visemeBinds = {};
+  for (const viseme of visemes) {
+    const posed = draw({face:true,viseme});
+    const binds = activeBinds();
+    if (seen.has(posed) || binds !== manifest.expression_bind_counts[viseme] || open !== draw({face:true})) {
+      throw new Error(`Independent expression check failed for ${viseme}: ${binds} binds`);
+    }
+    seen.add(posed);
+    visemeBinds[viseme] = binds;
   }
   if (draw() !== draw({azimuth:360})) throw new Error("Turn does not return to the front");
   window.stylizedFrame = draw;
   window.stylizedPoses = Object.fromEntries([
     ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["back",{azimuth:180}],
-    ["face-open",{face:true}],["blink",{face:true,blink:1}], ...probes.map(([id,,pose]) => [id,pose]),
+    ["face-open",{face:true}],["blink",{face:true,blink:1}],
+    ...visemes.map(viseme => [`viseme-${viseme}`,{face:true,viseme}]), ...probes.map(([id,,pose]) => [id,pose]),
   ]);
   window.paperStatus = {
-    ready:true, measurements, blinkBinds, skinnedMeshes:meshes.size,
+    ready:true, measurements, blinkBinds, visemeBinds, skinnedMeshes:meshes.size,
     renderer:renderer.getContext().getParameter(
       renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL),
     independentViewer:"three-vrm 3.6.0 / three.js 0.180.0",

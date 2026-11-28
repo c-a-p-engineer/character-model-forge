@@ -5,7 +5,7 @@ The first volumetric export uses the existing four-head reference and rig guide.
 ## Geometry and animation
 
 - Closed ring meshes build the head, layered locks, clothes, limbs and shoes. Irises, highlights and facial lines follow the curved face. The material colors and face motifs are generated locally.
-- The guide provides the humanoid bone positions. The arms and legs use continuous ring meshes with blended weights around the elbows and knees. Sleeves blend from chest to upper arm so the cuff follows the arm. The face uses the standard VRM `blink` preset to retract the open-eye pieces and expose the closed-lid contours.
+- The guide provides the humanoid bone positions. The arms and legs use continuous ring meshes with blended weights around the elbows and knees. Sleeves blend from chest to upper arm so the cuff follows the arm. The face uses the standard VRM `blink` preset to retract the open-eye pieces and expose the closed-lid contours. The five standard vowel expressions use independent targets on a curved mouth cavity, tongue and teeth.
 - The face depth, back hair, thickness of the body and garment seams are inferred design choices. The final model uses the same VRM 1.0 skin and morph attributes as other VRM models. The review poses the model in the front illustration's stance after importing the VRM Add-on's normalized bind pose.
 
 ## Reproduce
@@ -20,22 +20,39 @@ bash scripts/run_stylized_vrm.sh "$addon" output/stylized-four-head \
   output/paper-for-stylized-comparison/front.png
 ```
 
-The Paper VRM render argument is optional. Use fresh output directories. The VRM Add-on ZIP is hash-verified before unpacking. Chromium's independent renderer uses loopback to read the local verification page and exported VRM. The Blender build, rendering and video encode run on CPU without paid APIs or GitHub Actions.
+For the voiced review, generate a local VOICEVOX PCM WAV and phoneme timing file with the [existing motion guide](motion-suite.md#run-on-codex-cloud). Use the original sample, normal style ID 3, to exercise all five vowels. The runner reads `zundamon.wav` and `zundamon-timing.json` from the supplied directory.
+
+```bash
+bash scripts/run_stylized_vrm.sh "$addon" output/stylized-voicevox \
+  output/paper-for-stylized-comparison/front.png \
+  --previous-front output/stylized-four-head/front.png \
+  --voice output/narrated-suite-voice
+```
+
+For an exact comparison with this pass, provide the earlier render from revision `b3882d9` via `--previous-front`. The voice and comparison inputs are optional. Use fresh output directories. The VRM Add-on ZIP is hash-verified before unpacking. Chromium's independent renderer uses loopback to read the local verification page and exported VRM. The Blender build, rendering and video encode run on CPU without paid APIs or GitHub Actions.
 
 | Output | Contents |
 | --- | --- |
 | `stylized-avatar.vrm` | Volumetric, skinned VRM 1.0 model |
 | `stylized-avatar.blend` | Editable Blender scene with procedural meshes and shape keys saved as scene data |
-| `comparison.png` | Aligned original, optional Paper VRM, and 3D front |
+| `comparison.png` | Aligned original, optional Paper VRM and previous 3D, and current 3D front |
 | `view-poses.png` | Four viewing angles and four full-body pose checks |
-| `blink-comparison.png` | Open and closed eye comparison from the independent renderer |
-| `stylized-motion.mp4` | Labeled 360° turn, shoulder, elbow, knee, head turn and blink |
+| `blink-comparison.png`, `visemes.png` | Open and closed eyes, plus neutral and five vowel poses from the independent renderer |
+| `stylized-motion.mp4` | Labeled 360° turn, shoulder, elbow, knee, head turn and blink, with a voiced lip-sync chapter when voice files are supplied |
 | `stylized-export.json`, `stylized-viewer.json`, `report.json` | Export metadata, viewer probes and image/video measurements |
 
 ## Verification and iteration
 
 The first render showed intersections between the shirt hem and shorts and red pixels along the closed eye. The second pass separated the garment hem from the shorts volumes, added rear locks and replaced the compressed red eye stripe with a dark, curved closed eyelid. The alignment-based front silhouette IoU stayed around 0.86. Mean absolute RGB error on the common background dropped from 9.54 to 9.07 on a 0–255 scale.
 
-The final export has 17 humanoid bone assignments, 16 blink morph bindings and 58,912 triangles in a 1.55 MB VRM. The embedded glTF and VRM chunks passed the same published schemas used for [Paper VRM](paper-joints.md#verified-results). The exported skin weight sum error was below 0.00001. Three-vrm 3.6.0 / Three.js 0.180.0 loaded the real VRM and detected skinned-vertex movement with the shoulder, elbow, knee and head controls. It measured the elbow with the shoulder held at the same angle on both renders. The right-facing side silhouette measured 154 pixels wide versus 238 px at the front. All 174 frames decoded from the 18 fps video. All 150 full-body frames passed the clipping check. The blink chapter deliberately uses a close camera. The final end-to-end build took about 39 seconds on Codex Cloud with three CPU cores and SwiftShader.
+The initial prototype has 17 humanoid bone assignments, 16 blink morph bindings and 58,912 triangles in a 1.55 MB VRM. The embedded glTF and VRM chunks passed the same published schemas used for [Paper VRM](paper-joints.md#verified-results). The exported skin weight sum error was below 0.00001. Three-vrm 3.6.0 / Three.js 0.180.0 loaded the real VRM and detected skinned-vertex movement with the shoulder, elbow, knee and head controls. It measured the elbow with the shoulder held at the same angle on both renders. The right-facing side silhouette measured 154 pixels wide versus 238 px at the front. All 174 frames decoded from the 18 fps video. All 150 full-body frames passed the clipping check. The blink chapter deliberately uses a close camera. The initial end-to-end build took about 39 seconds on Codex Cloud with three CPU cores and SwiftShader.
 
-The fixture-specific coordinates cover one character and one proportion. The frontal shapes are stylized, and fine clothing folds, fingers and hair motion are simplified. Compare longer poses and independently retargeted motion before claiming general support. The next refinement should improve the bangs, eye silhouette and T-shirt shape against the front reference, followed by standard vowel expressions and speech verification. Blender, the VRM Add-on and renderer dependency licenses are unchanged. Existing source and avatar usage terms continue to apply.
+The fixture-specific coordinates cover one character and one proportion. The frontal shapes are stylized, and fine clothing folds, fingers and hair motion are simplified. Compare longer poses and independently retargeted motion before claiming general support. The remaining work includes more sharply defined bang silhouettes, detailed clothing geometry, and smoother transitions between vowel shapes. Blender, the VRM Add-on and renderer dependency licenses are unchanged. Existing source and avatar usage terms continue to apply.
+
+## Front refinement and VOICEVOX
+
+The revised frontal silhouette uses tapered bangs and an outer lash tip, with a narrower iris inside a wider eye aperture. Shading strips follow the exact front surface of the T-shirt, using the same skin weights as the shirt. The original, Paper VRM and prior stylized output are included in the comparison. The front silhouette IoU moved from 0.861 to 0.860. The mean absolute RGB error dropped from 9.07 to 8.97 on the shared background. The visible changes are concentrated in the facial and clothing details.
+
+The independent viewer checks that each of `aa`, `ih`, `ou`, `ee` and `oh` activates three morph bindings, yields a distinct render and returns to neutral. The speech chapter uses the same phoneme lookup as the Paper VRM player. It records the mouth selected for each frame and requires all five vowels and neutral frames before and after speech. Phonemes select one vowel at a time.
+
+FFmpeg adds the source WAV at the video frame clock's 10-second mark and writes a credited AAC track. The first sustained voice energy in the decoded track is checked against the source onset plus that offset. Both the expected and decoded onsets measured 10.20 s in the rendered demo. The voiced demo is 278 frames at 18 fps, about 15.4 seconds, including 150 unclipped full-body frames. VOICEVOX:ずんだもん appears on the speech chapter. [Voice usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)

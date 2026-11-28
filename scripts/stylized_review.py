@@ -1,8 +1,10 @@
 """Compare the volumetric viewer renders and verify the decoded motion video."""
 import argparse
+from array import array
 from pathlib import Path
 import subprocess
 import tempfile
+import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -33,37 +35,72 @@ def clipped(image):
     return x0 == 0 or y0 == 0 or x1 == image.width or y1 == image.height
 
 
-def make_video(root, viewer):
+def audio_onset(path):
+    pcm = subprocess.check_output(["ffmpeg","-nostdin","-v","error","-i",str(path),
+                                   "-map","0:a:0","-ac","1","-ar","16000","-f","s16le","-"])
+    samples = array("h",pcm)
+    # Require sustained energy across a 10 ms window so isolated codec
+    # noise or a single sample cannot mark the beginning of the voice.
+    for index in range(0,len(samples)-160,160):
+        if sum(abs(sample) for sample in samples[index:index+160]) > 160*220:
+            return index/16000
+    raise ValueError("No audible signal found")
+
+
+def make_video(root, viewer, voice):
     frames = sorted((root/"frames").glob("*.png"))
     if len(frames) != viewer["frameCount"]:
         raise ValueError("Incomplete viewer frame sequence")
     font = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",22)
+    speech = viewer.get("speech")
+    if bool(speech) != bool(voice):
+        raise ValueError("Viewer timing and local voice directory must be provided together")
+    audio = []
+    if speech:
+        sample = voice/"zundamon.wav"
+        with wave.open(str(sample),"rb") as wav:
+            seconds = wav.getnframes()/wav.getframerate()
+        if abs(seconds-speech["durationSeconds"]) > .02:
+            raise ValueError("Speech WAV and phoneme timing durations differ")
+        delay = round(speech["startSeconds"]*1000)
+        audio = ["-i",str(sample),"-af",f"adelay={delay}:all=1,apad",
+                 "-c:a","aac","-b:a","96k","-shortest"]
     with tempfile.TemporaryDirectory() as directory:
         for chapter in viewer["chapters"]:
             start = chapter["start"]
             for path in frames[start:start+chapter["count"]]:
                 render = load(path)
-                if chapter["id"] != "blink" and clipped(render):
+                if chapter["id"] not in ("blink","speech") and clipped(render):
                     raise ValueError(f"Clipped full-body video frame: {path.name}")
                 body = background(render)
                 canvas = Image.new("RGB",(body.width,body.height+48),"#243247")
                 canvas.paste(body,(0,48))
                 ImageDraw.Draw(canvas).text((canvas.width//2,24),chapter["label"],
                                              anchor="mm",fill="white",font=font)
+                if speech and chapter["id"] == "speech":
+                    ImageDraw.Draw(canvas).text((canvas.width-12,canvas.height-8),speech["credit"],
+                                                 anchor="rs",fill="#27354e",font=font)
                 canvas.save(Path(directory)/path.name,compress_level=1)
         out = root/"stylized-motion.mp4"
         subprocess.run(["ffmpeg","-nostdin","-v","error","-n","-framerate",str(viewer["fps"]),
-                        "-i",str(Path(directory)/"%03d.png"),"-c:v","libx264","-threads","2",
+                        "-i",str(Path(directory)/"%03d.png"),*audio,"-c:v","libx264","-threads","2",
                         "-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",str(out)],check=True)
     subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(out),"-f","null","-"],check=True)
     count = int(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-count_frames",
         "-show_entries","stream=nb_read_frames","-of","default=nw=1:nk=1",str(out)],text=True))
     if count != len(frames):
         raise ValueError(f"Decoded {count} frames instead of {len(frames)}")
-    return count
+    audio_check = None
+    if speech:
+        expected = speech["startSeconds"]+audio_onset(sample)
+        actual = audio_onset(out)
+        if abs(actual-expected) > .06:
+            raise ValueError(f"Audio onset {actual:.3f}s disagrees with pose timeline {expected:.3f}s")
+        audio_check = {"expected_onset_seconds":expected,"decoded_onset_seconds":actual}
+    return count,audio_check
 
 
-def review(root, original, paper=None):
+def review(root, original, paper=None, previous=None, voice=None):
     names = ("front","three-quarter","side","back","shoulder","elbow","knee","head-turn","face-open","blink")
     renders = {name:load(root/(name+".png")) for name in names}
     front = aligned(renders["front"])
@@ -71,10 +108,16 @@ def review(root, original, paper=None):
     comparison = [("Original (aligned)",reference)]
     if paper:
         comparison.append(("Paper VRM (aligned)",aligned(load(paper))))
-    comparison.append(("Stylized 3D (aligned)",front))
+    if previous:
+        comparison.append(("Previous 3D (aligned)",aligned(load(previous))))
+    comparison.append(("Refined 3D (aligned)",front))
     contact_sheet(comparison,root/"comparison.png",columns=len(comparison))
     contact_sheet(list(renders.items())[:8],root/"view-poses.png",columns=4)
     contact_sheet([(name,renders[name]) for name in ("face-open","blink")],root/"blink-comparison.png",columns=2)
+    viseme_names = ("aa","ih","ou","ee","oh")
+    contact_sheet([("Neutral",renders["face-open"])] +
+                  [(name,load(root/f"viseme-{name}.png")) for name in viseme_names],
+                  root/"visemes.png",columns=3)
     sizes = {}
     for name,image in renders.items():
         box = bounds(image)
@@ -88,10 +131,12 @@ def review(root, original, paper=None):
     if side_ratio < .35:
         raise ValueError(f"Side silhouette is too thin: {side_ratio:.3f}")
     viewer = read_json(root/"stylized-viewer.json")
-    count = make_video(root,viewer)
+    count,audio = make_video(root,viewer,voice)
     write_json(root/"report.json",{"front_to_original":compare(reference,front),
         "views":sizes,"side_to_front_width_ratio":side_ratio,"viewer":viewer,"decoded_frames":count,
-        "full_body_frames_unclipped":count-viewer["chapters"][-1]["count"]})
+        "full_body_frames_unclipped":sum(chapter["count"] for chapter in viewer["chapters"]
+                                        if chapter["id"] not in ("blink","speech")),
+        "audio":audio, "previous_front_to_original":compare(reference,aligned(load(previous))) if previous else None})
 
 
 def main():
@@ -99,8 +144,10 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("source",type=Path)
     parser.add_argument("--paper-front",type=Path)
+    parser.add_argument("--previous-front",type=Path)
+    parser.add_argument("--voice",type=Path)
     args = parser.parse_args()
-    review(args.output,args.source,args.paper_front)
+    review(args.output,args.source,args.paper_front,args.previous_front,args.voice)
 
 
 if __name__ == "__main__":

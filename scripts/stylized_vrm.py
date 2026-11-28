@@ -18,13 +18,14 @@ from rig import Renderer, write_json
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
 GUIDE_HEIGHT = 650
 GUIDE_WIDTH = 433
+VISEMES = ("aa", "ih", "ou", "ee", "oh")
 PALETTE = {
     "skin": "FFD4BB", "ear": "F2AC94", "blush": "EE9A92",
     "hair": "F6CA8F", "gold": "FFDA9F", "hairShade": "D6986D", "underHair": "C77F83",
     "ink": "49232A", "brow": "936044", "white": "FFF7F0", "iris": "B62F47",
-    "irisLight": "F1636C", "pupil": "64263A", "shirt": "EDE7EF", "rib": "D3C9DB",
+    "irisLight": "F1636C", "pupil": "64263A", "shirt": "F2EDF7", "rib": "D6CCE1",
     "shorts": "4C4658", "trim": "E1D8E2", "shoe": "655D70", "sole": "3A3440",
-    "hole": "322F39", "hairLight": "FFE2B6", "crease": "DDD4E6",
+    "hole": "322F39", "hairLight": "FFE2B6", "crease": "C8B9D3", "creaseLight": "E0D7EB", "tongue": "DE767F",
 }
 
 
@@ -87,9 +88,9 @@ class Model:
         return Vector((GUIDE_WIDTH/2 + x/(1.6/GUIDE_HEIGHT)/self.sx*self.sy,
                        GUIDE_HEIGHT-z/(1.6/GUIDE_HEIGHT), -y/(1.6/GUIDE_HEIGHT)))
 
-    def mesh(self, name, points, faces, color, influence, blink_target=None, closed=True):
+    def mesh(self, name, points, faces, color, influence, targets=None, closed=True, surface=None):
         data = bpy.data.meshes.new(name)
-        data.from_pydata([self.point(p) for p in points], [], faces)
+        data.from_pydata([self.point(surface(p) if surface else p) for p in points], [], faces)
         if closed:
             topology = bmesh.new()
             topology.from_mesh(data)
@@ -113,15 +114,17 @@ class Model:
                 if joint not in groups:
                     groups[joint] = obj.vertex_groups.new(name=joint)
                 groups[joint].add([index], amount, "REPLACE")
-        if blink_target:
+        if targets:
             obj.shape_key_add(name="Basis")
-            shape = obj.shape_key_add(name="blink")
-            for vert, point in zip(shape.data, points, strict=True):
-                vert.co = self.point(blink_target(point))
-            binding = self.rig.data.vrm_addon_extension.vrm1.expressions.preset.blink.morph_target_binds.add()
-            binding.node.mesh_object_name = obj.name
-            binding.index = shape.name
-            binding.weight = 1
+            for preset, target in targets.items():
+                shape = obj.shape_key_add(name=preset)
+                for vert, point in zip(shape.data, points, strict=True):
+                    vert.co = self.point(target(point))
+                expression = getattr(self.rig.data.vrm_addon_extension.vrm1.expressions.preset,preset)
+                binding = expression.morph_target_binds.add()
+                binding.node.mesh_object_name = obj.name
+                binding.index = shape.name
+                binding.weight = 1
         return obj
 
     def rings(self, name, rows, color, influence, samples=24):
@@ -167,28 +170,64 @@ class Model:
     def face_depth(self, x, y):
         return 9 + 59*sqrt(max(.018, 1-((x-216)/65)**2-((y-150)/76)**2))
 
-    def patch(self, name, center, radius, color, offset, blink_center=None):
-        x, y = center
-        rx, ry = radius
-        points = [(x,y,self.face_depth(x,y)+offset)]
+    def facial_disk(self, name, color, surface, expression_surfaces=None):
         count = 28
-        for r in (.25,.55,.8,1.):
-            for step in range(count):
-                angle = 2*pi*step/count
-                u,v = x+r*rx*cos(angle),y+r*ry*sin(angle)
-                points.append((u,v,self.face_depth(u,v)+offset))
+        uv = [(0.,0.)] + [(r*cos(2*pi*i/count), r*sin(2*pi*i/count))
+                             for r in (.25,.55,.8,1.) for i in range(count)]
         faces = [(0,1+(i+1)%count,1+i) for i in range(count)]
         for ring in range(3):
             for i in range(count):
                 a=1+ring*count+i
                 b=1+ring*count+(i+1)%count
                 faces.append((a,b,b+count,a+count))
+        self.mesh(name,uv,faces,color,lambda p: weights("head"),closed=False,
+                  targets=expression_surfaces,surface=surface)
+
+    def patch(self, name, center, radius, color, offset, blink_center, slope=0, wing=0):
+        x,y = center
+        rx,ry = radius
+
+        def surface(point):
+            u,v = point
+            outer = max(0.,u if wing>0 else -u)
+            lift = outer**7 if wing else 0.
+            px = x+rx*u+wing*lift
+            py = y+ry*v+slope*u-2.4*lift
+            return px,py,self.face_depth(px,py)+offset
+
         def close(point):
-            px,py,_ = point
-            py = blink_center + .06*(py-blink_center)
+            px,py,_ = surface(point)
+            py = blink_center+.06*(py-blink_center)
             return px,py,self.face_depth(px,py)-3
-        self.mesh(name, points, faces, color, lambda p: weights("head"),
-                  blink_target=close if blink_center is not None else None, closed=False)
+
+        self.facial_disk(name,color,surface,{"blink":close})
+
+    def mouth(self):
+        # Each layer uses the same UV disk for all expressions. Depth follows
+        # the cheek curvature at each target so the outline stays on the head.
+        profiles = {
+            "neutral": (10.4,.7,2.9), "aa": (11.2,9.0,1.8), "ih": (13.5,3.1,2.4),
+            "ou": (5.0,4.8,.5), "ee": (14.6,5.3,2.4), "oh": (7.8,7.4,.6),
+        }
+        for layer,color in (("Cavity","ink"),("Tongue","tongue"),("Teeth","white")):
+            def surface(preset):
+                rx,ry,curve = profiles[preset]
+                def point(uv):
+                    u,v = uv
+                    shift,depth = 0.,1.25
+                    if layer == "Tongue":
+                        u,v,shift,depth = .67*u,.30*v,.47,2.05
+                    elif layer == "Teeth":
+                        u,v,shift,depth = .72*u,.20*v,-.53,2.15
+                    if layer != "Cavity" and (preset == "neutral" or
+                                              layer == "Teeth" and preset not in ("aa","ih","ee")):
+                        depth = -3
+                    x = 216+rx*u
+                    y = 201+ry*(v+shift)+curve*(1-u*u)
+                    return x,y,self.face_depth(x,y)+depth
+                return point
+            self.facial_disk("Mouth "+layer,color,surface("neutral"),
+                             {preset:surface(preset) for preset in VISEMES})
 
     def closed_eye(self, x, y):
         points = []
@@ -201,7 +240,7 @@ class Model:
                 points.append((px,v,self.face_depth(px,v)-3))
         faces = [(i,i+1,i+3,i+2) for i in range(0,len(points)-2,2)]
         self.mesh(f"Closed eye {x}",points,faces,"ink",lambda p: weights("head"),
-                  blink_target=lambda p: (p[0],p[1],self.face_depth(*p[:2])+2.25),closed=False)
+                  targets={"blink":lambda p: (p[0],p[1],self.face_depth(*p[:2])+2.25)},closed=False)
 
     def facial_curve(self, name, path, color, width, offset=2):
         self.tube(name, [(x,y,self.face_depth(x,y)+offset,r*width,r*width)
@@ -216,23 +255,23 @@ def build_head(model):
         model.ball(f"Ear {side}",(ear_x,183,10),(12,15,9),"skin")
         model.ball(f"Inner ear {side}",(ear_x+side*2,184,16),(6,9,4),"ear")
         x = 216+side*30
-        eye_y = 166
-        model.patch(f"Eye liner {side}",(x,eye_y),(19,18.5),"ink",1.6,eye_y)
-        model.patch(f"Sclera {side}",(x,eye_y+2),(16.8,15.3),"white",2.3,eye_y)
-        model.patch(f"Iris {side}",(x,eye_y+2),(11.3,15.1),"iris",3,eye_y)
-        model.patch(f"Iris glow {side}",(x,eye_y+8),(9.6,7.8),"irisLight",3.4,eye_y)
-        model.patch(f"Pupil {side}",(x,eye_y+.5),(5.2,10.4),"pupil",4,eye_y)
-        model.patch(f"Catchlight {side}",(x-4.1,eye_y-3.4),(4.1,5.2),"white",4.6,eye_y)
+        eye_y = 165
+        model.patch(f"Eye liner {side}",(x,eye_y),(20.5,15.5),"ink",1.7,eye_y,-side*2.6,side*4.5)
+        model.patch(f"Sclera {side}",(x,eye_y+2.1),(19.1,12.65),"white",2.3,eye_y,-side*2.5)
+        model.patch(f"Iris {side}",(x,eye_y+2),(10,12.1),"iris",3,eye_y)
+        model.patch(f"Iris glow {side}",(x,eye_y+7),(8.9,6.8),"irisLight",3.4,eye_y)
+        model.patch(f"Pupil {side}",(x,eye_y+.5),(4.8,8.7),"pupil",4,eye_y)
+        model.patch(f"Catchlight {side}",(x-4.1,eye_y-3.4),(3.25,3.9),"white",4.6,eye_y)
         model.patch(f"Glint {side}",(x+5.8,eye_y+8),(1.6,2),"white",4.6,eye_y)
         model.closed_eye(x,eye_y+2)
-        model.facial_curve(f"Brow {side}",[(x-14,140,.30),(x-7,135,.88),(x+3,134,1),
-                           (x+13,139,.25)],"brow",1.4)
+        model.facial_curve(f"Brow {side}",[(x-15,140,.22),(x-7,137,.72),(x+3,136.5,.82),
+                           (x+15,140,.18)],"brow",1.35)
         for i in (-1,0,1):
             u = 216+side*43+i*4
             model.facial_curve(f"Cheek {side} {i}",[(u-1.6,190,0.5),(u+1,186,1)],
                                "blush",1.1,1.2)
-    model.ball("Nose", (216,186,model.face_depth(216,186)-1),(4.4,5.5,5),"skin")
-    model.facial_curve("Smile",[(206,199,.38),(211,203,.82),(216,204,1),(221,203,.88),(226,199,.32)],"ink",1.25,1.4)
+    model.ball("Nose", (216,187,model.face_depth(216,187)-2.2),(3.6,4.5,4.3),"skin")
+    model.mouth()
 
     head = lambda p: weights("head")
     model.lathe("Rear hair volume",[(216,37,-15,3,7),(216,48,-16,43,43),(216,75,-22,73,56),
@@ -245,7 +284,7 @@ def build_head(model):
         lock("Lower hair lining",[(66,132,-14,16,26),(73,166,-10,20,26),(69,202,-9,16,26),
                                   (60,224,0,12,14),(49,233,5,1,1)],"underHair")
         lock("Side hair",[(29,62,-3,12,16),(59,80,9,19,20),(75,119,19,18,24),
-                          (84,164,22,15,22),(79,202,23,14,18),(63,229,24,1,1)],"gold")
+                          (84,164,22,14,18),(81,199,24,12,15),(62,225,32,.30,.45)],"gold")
         lock("Side strand",[(67,108,-10,8,13),(83,140,5,11,18),(90,177,0,12,17),
                             (91,207,4,9,13),(82,225,13,.3,.4)],"hair")
         lock("Temple strand",[(28,81,25,11,12),(51,103,39,12,11),(60,133,46,12,11),
@@ -255,13 +294,17 @@ def build_head(model):
         lock("Rear side lock",[(74,120,-40,10,13),(85,153,-47,11,13),(83,185,-49,11,12),
                                (69,220,-45,5,7),(63,223,-43,.45,.55)],"hairShade")
         lock("Outer bang",[(12,63,17,7,8),(27,80,37,13,12),(34,105,55,13,10),
-                           (41,133,59,9,7),(48,149,55,.4,.6)],"hair")
-    model.tube("Center bangs", [(208,60,26,11,13),(207,85,50,15,15),(209,113,61,17,13),
-                               (214,140,69,13,9),(220,160,67,6,3),(223,173,65,.4,.4)],"gold",head,24)
+                           (43,124,59,9,6),(51,146,55,.35,.45)],"hair")
+    model.tube("Center bangs", [(208,60,26,11,13),(207,85,50,15,15),(207,111,61,16,10),
+                               (210,136,69,12,6),(217,153,67,7,3),(226,167,65,.3,.4)],"gold",head,24)
     model.tube("Layered bang", [(211,64,24,6,9),(193,84,52,11,13),(181,112,59,11,10),
-                               (177,137,57,7,7),(169,150,52,.4,.4)],"gold",head)
-    model.tube("Bang highlight",[(199,79,61,.3,.35),(196,87,65,2,1.3),(194,96,70,2.3,1.25),
-                                 (193,103,71,.4,.55)],"hairLight",head,12)
+                               (175,132,56,7,5),(163,149,49,.35,.45)],"gold",head)
+    for index,path in enumerate((
+        [(179,98,64,.3,.4),(179,104,68,3.5,.9),(178,110,69,.4,.4)],
+        [(197,96,68,.3,.4),(196,101,72,3,.9),(195,107,72,.4,.4)],
+        [(218,98,68,.3,.4),(219,104,73,3,.8),(219,110,74,.35,.4)],
+    )):
+        model.tube(f"Bang highlight {index}",path,"hairLight",head,12)
     model.tube("Cowlick",[(211,51,9,7,10),(207,34,11,8,9),(203,19,11,9,9),
                           (211,10,10,8,8),(229,7,8,6,6),(245,15,7,3,3),(251,24,6,.3,.3)],
                "gold",lambda p: weights("hair_tuft"),24)
@@ -273,14 +316,28 @@ def build_body(model):
         lower = smooth(348,390,y)
         return (("chest",1-lower),("hips",lower))
 
-    model.lathe("T-shirt torso",[(216,239,0,18,18),(216,248,-2,44,29),(216,263,-2,53,35),
-        (216,297,-2,47,35),(216,329,-5,46,31),(216,361,-2,58,37),(216,382,0,64,41),
-        (216,393,0,63,42),(216,395,0,61,41)],"shirt",body_skin,40)
-    for label,path in (
-        ("Left fabric fold", [(247,308,25,.7,.45),(241,322,29,1.5,.55),(235,339,33,1,.50)]),
-        ("Right fabric fold", [(184,329,19,.45,.35),(191,342,25,1.6,.6),(199,355,32,1.1,.6)]),
+    shirt = [(216,239,0,18,18),(216,248,-2,44,29),(216,263,-2,54,35),
+        (216,297,-2,45,35),(216,329,-4,45,33),(216,361,-2,57,37),(216,382,0,64,41),
+        (216,392,0,64,42),(216,395,0,61,41)]
+    model.lathe("T-shirt torso",shirt,"shirt",body_skin,40)
+    ring_samples = list(interpolate(shirt))
+    for name,color,points in (
+        ("Left fabric fold","crease",[(181,303,0),(181,330,4),(173,351,0)]),
+        ("Centre fabric fold","creaseLight",[(232,306,0),(227,333,3),(216,354,4),(205,363,0)]),
+        ("Lower fabric fold","crease",[(252,346,0),(247,356,3),(234,364,5),(219,363,0)]),
+        ("Hem crease","creaseLight",[(170,380,0),(191,380,1.2),(217,384,1.6),(248,381,1),(264,378,0)]),
     ):
-        model.tube(label,path,"crease",body_skin,8)
+        vertices = []
+        for x,y,width in interpolate(points):
+            row = next(i for i, sample in enumerate(ring_samples) if sample[1]>=y)
+            a,b = ring_samples[row-1:row+1]
+            ratio = (y-a[1])/(b[1]-a[1])
+            center,_,depth,rx,rd = [u+(v-u)*ratio for u,v in zip(a,b,strict=True)]
+            for px in (x-max(.15,width),x+max(.15,width)):
+                front = depth+rd*sqrt(max(.01,1-((px-center)/rx)**2))
+                vertices.append((px,y,front+.65))
+        faces = [(i,i+1,i+3,i+2) for i in range(0,len(vertices)-2,2)]
+        model.mesh(name,vertices,faces,color,body_skin,closed=False)
     model.lathe("Collar band",[(216,233,0,17,17),(216,239,0,22,20),(216,245,0,26,23),
                                (216,247,0,25,22)],"rib",lambda p: weights("chest"))
     model.lathe("Waistband",[(216,385,0,49,29),(216,397,0,55,34),(216,408,1,48,30),
@@ -349,21 +406,24 @@ def inspect_vrm(path):
     gltf = json.loads(data[20:20+chunk])
     vrm = gltf["extensions"]["VRMC_vrm"]
     bones = vrm["humanoid"]["humanBones"]
-    binds = vrm["expressions"]["preset"]["blink"]["morphTargetBinds"]
-    if vrm["specVersion"] != "1.0" or not REQUIRED <= bones.keys() or not binds:
-        raise ValueError("Incomplete VRM 1.0 humanoid or blink export")
+    presets = vrm["expressions"]["preset"]
+    expressions = {name:presets[name]["morphTargetBinds"] for name in ("blink",*VISEMES)}
+    binds = [bind for group in expressions.values() for bind in group]
+    if vrm["specVersion"] != "1.0" or not REQUIRED <= bones.keys() or not all(expressions.values()):
+        raise ValueError("Incomplete VRM 1.0 humanoid or expression export")
     for bind in binds:
         node = gltf["nodes"][bind["node"]]
         for primitive in gltf["meshes"][node["mesh"]]["primitives"]:
             if "POSITION" not in primitive["targets"][bind["index"]]:
-                raise ValueError("Blink bind did not survive export")
+                raise ValueError("Expression bind did not survive export")
     triangles = 0
     for mesh in gltf["meshes"]:
         for part in mesh["primitives"]:
             if not {"JOINTS_0","WEIGHTS_0"} <= part["attributes"].keys():
                 raise ValueError("Unskinned volume")
             triangles += gltf["accessors"][part["indices"]]["count"]//3
-    return {"vrm_version":"1.0","humanoid_bones":sorted(bones),"blink_bind_count":len(binds),
+    return {"vrm_version":"1.0","humanoid_bones":sorted(bones),"blink_bind_count":len(expressions["blink"]),
+            "expression_bind_counts":{name:len(group) for name,group in expressions.items()},
             "meshes":len(gltf["meshes"]),"triangles":triangles,"bytes":len(data),
             "mesh_indices":{mesh["name"]:i for i,mesh in enumerate(gltf["meshes"])}}
 
