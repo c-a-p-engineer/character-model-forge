@@ -29,6 +29,7 @@ export function motionPlan(voice, fps) {
   const speechLead = .30;
   const phases = [
     { id: "body", label: "全身を同時に動かす", seconds: 3 },
+    { id: "hair", label: "アホ毛が根元から先端へしなる", seconds: 2.75 },
     { id: "face", label: "表情と目パチ", seconds: 3.25 },
     { id: "speech", label: "発音に合わせた口パク", seconds: speechLead + voice.duration_seconds + .35 },
     { id: "turn", label: "モデルを一回転", seconds: 3.5 },
@@ -39,13 +40,22 @@ export function motionPlan(voice, fps) {
     phase.count = Math.ceil(phase.seconds * fps);
     start += phase.count;
   }
-  return { phases, frames: start, speechStartSeconds: phases[2].start / fps + speechLead, speechLead };
+  return { phases, frames: start, speechStartSeconds: phases.find(phase => phase.id === "speech").start / fps + speechLead, speechLead };
 }
 
 export function motionState(phase, frame, fps, voice, speechLead) {
   const t = (frame % phase.count) / fps;
   const progress = frame / Math.max(1, phase.count - 1);
   if (phase.id === "body") return fullBody(progress);
+  if (phase.id === "hair") {
+    const amplitude = Math.sin(Math.PI * progress) ** 2;
+    const beat = TAU * 2 * progress;
+    return { hair: {
+      hair_tuft: .14 * amplitude * Math.sin(beat),
+      hair_tuft_mid: .25 * amplitude * Math.sin(beat - .7),
+      hair_tuft_tip: .30 * amplitude * Math.sin(beat - 1.4),
+    } };
+  }
   if (phase.id === "face") {
     const mood = t > .35 && t < 1.35 ? "happy" : t > 1.65 && t < 2.75 ? "surprised" : null;
     const blink = [.82, 2.32, 2.91].some(at => Math.abs(t - at) < .075);

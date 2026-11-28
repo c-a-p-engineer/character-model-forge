@@ -26,6 +26,20 @@ def face_samples(root):
     sheet.save(root / "expressions.png")
 
 
+def hair_samples(root):
+    entries = (("neutral", "Neutral"), ("hair_tuft", "Root"), ("hair_tuft_mid", "Middle"),
+               ("hair_tuft_tip", "Tip"))
+    sheet = Image.new("RGB", (800, 174), "#243247")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=17)
+    for index, (id_, label) in enumerate(entries):
+        with Image.open(root / f"hair-{id_}.png") as image:
+            crop = background(image).crop((152, 22, 328, 138))
+        sheet.paste(crop, (12 + index * 200, 8))
+        draw.text((100 + index * 200, 150), label, font=font, fill="white", anchor="mm")
+    sheet.save(root / "hair-comparison.png")
+
+
 def check_turn(root, phase):
     def width(index):
         with Image.open(root / "frames" / f"{index:03d}.png") as image:
@@ -59,6 +73,7 @@ def main(root, voice=None):
         raise RuntimeError(f"Front pose fell outside the comparison gates: {scores}")
 
     face_samples(root)
+    hair_samples(root)
     phases = viewer.get("phases")
     turn_widths = check_turn(root, phases[-1]) if phases else None
     movie = root / "paper-motion.mp4"
@@ -112,6 +127,19 @@ def main(root, voice=None):
         raise RuntimeError(f"Unexpected video: {stream}")
     if voice and (streams.get("audio", {}).get("codec_name") != "aac" or not int(streams["audio"]["nb_read_frames"])):
         raise RuntimeError("No decoded AAC speech stream")
+    if phases:
+        hair = next(phase for phase in phases if phase["id"] == "hair")
+        detail = root / "hair-detail.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-framerate", str(fps),
+                        "-start_number", str(hair["start"]), "-i", str(root / "frames/%03d.png"),
+                        "-frames:v", str(hair["count"]),
+                        "-filter_complex", f"color=c=0xedf0f6:s=176x116:r={fps}[bg];"
+                        "[0:v]crop=176:116:152:22[fg];"
+                        "[bg][fg]overlay=shortest=1,scale=704:464:flags=lanczos",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+                        "-movflags", "+faststart", str(detail)], check=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(detail),
+                        "-f", "null", "-"], check=True)
     write_json(root / "report.json", {"export": read_json(root / "export.json"), "viewer": viewer,
                                       "front_comparison": scores, "video": stream, "audio": streams.get("audio"),
                                       "turn_widths_px": turn_widths})

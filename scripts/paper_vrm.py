@@ -1,6 +1,7 @@
 """Export the verified four-head layered PNG rig as VRM 1.0 in Blender."""
 import argparse
 import json
+from math import hypot
 from pathlib import Path
 import struct
 import sys
@@ -16,6 +17,10 @@ from rig import Renderer, local_png, write_json
 HEIGHT = 1.6
 DEPTH_STEP = .00014
 ADDON = "VRM_Addon_for_Blender-release"
+HAIR_BONES = ("hair_tuft", "hair_tuft_mid", "hair_tuft_tip")
+# Native source pixels on the four-head cowlick's centerline, after the root pivot.
+HAIR_POINTS = ((502, 47), (548, 30), (602, 53))
+HAIR_GRID = (16, 10)
 EXPRESSIONS = ("blink", "happy", "surprised", "aa", "ih", "ou", "ee", "oh")
 REQUIRED = {"hips", "spine", "head"} | {
     side + bone for side in ("left", "right")
@@ -55,7 +60,12 @@ def skeleton(renderer):
         ("hips", hip, spine, None), ("spine", spine, chest, "hips"),
         ("chest", chest, neck, "spine"), ("neck", neck, pivot["head"], "chest"),
         ("head", pivot["head"], (cx, neck_y - 70), "neck"),
-        ("hair_tuft", pivot["hair_tuft"], (pivot["hair_tuft"][0], pivot["hair_tuft"][1] - 30), "head"),
+    ):
+        bone(name, start, end, parent)
+
+    hair_path = (pivot["hair_tuft"], *HAIR_POINTS)
+    for name, start, end, parent in zip(
+        HAIR_BONES, hair_path[:-1], hair_path[1:], ("head", *HAIR_BONES[:-1]), strict=True,
     ):
         bone(name, start, end, parent)
 
@@ -92,11 +102,49 @@ def skeleton(renderer):
     return rig, mapping, world
 
 
-def plane(rig, name, path, origin, depth, bone, world, preset=None):
+def hair_grid(origin, size):
+    x, y = origin
+    width, height = size
+    cols, rows = HAIR_GRID
+    uvs = [(col / cols, row / rows) for row in range(rows + 1) for col in range(cols + 1)]
+    points = [(x + u * width, y + (1-v) * height) for u, v in uvs]
+    faces = [(base, base + 1, base + cols + 2, base + cols + 1)
+             for row in range(rows) for col in range(cols)
+             for base in (row * (cols + 1) + col,)]
+    return points, uvs, faces
+
+
+def hair_influences(point, path):
+    # Project onto the guide, then blend the neighboring joints along its arclength.
+    lengths = [hypot(x1-x0, y1-y0) for (x0, y0), (x1, y1) in zip(path, path[1:])]
+    nearest = (float("inf"), 0)
+    cumulative = 0
+    for (x0, y0), (x1, y1), length in zip(path[:-1], path[1:], lengths, strict=True):
+        dx, dy = x1-x0, y1-y0
+        position = ((point[0]-x0)*dx + (point[1]-y0)*dy) / length**2
+        t = min(1, max(0, position))
+        squared = (point[0]-x0-dx*t)**2 + (point[1]-y0-dy*t)**2
+        if squared < nearest[0]:
+            nearest = (squared, cumulative + t * length)
+        cumulative += length
+    distance = nearest[1]
+    if distance < lengths[0]:
+        weight = distance / lengths[0]
+        return ((HAIR_BONES[0], 1-weight), (HAIR_BONES[1], weight))
+    weight = min(1, (distance - lengths[0]) / lengths[1])
+    return ((HAIR_BONES[1], 1-weight), (HAIR_BONES[2], weight))
+
+
+def plane(rig, name, path, origin, depth, bone, world, preset=None, hair_path=None):
     texture = bpy.data.images.load(str(path), check_existing=True)
     width, height = texture.size
     x, y = origin
-    points = [(x,y+height), (x+width,y+height), (x+width,y), (x,y)]
+    if hair_path:
+        points, uvs, faces = hair_grid(origin, texture.size)
+    else:
+        points = [(x, y+height), (x+width, y+height), (x+width, y), (x, y)]
+        uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        faces = [(0, 1, 2, 3)]
     data = bpy.data.meshes.new(name)
     visible = [world(point, depth) for point in points]
     if preset:
@@ -105,10 +153,10 @@ def plane(rig, name, path, origin, depth, bone, world, preset=None):
                     for point in visible]
     else:
         vertices = visible
-    data.from_pydata(vertices, [], [(0, 1, 2, 3)])
+    data.from_pydata(vertices, [], faces)
     uv = data.uv_layers.new()
-    for loop, point in zip(data.loops, [(0,0), (1,0), (1,1), (0,1)], strict=True):
-        uv.data[loop.index].uv = point
+    for loop in data.loops:
+        uv.data[loop.index].uv = uvs[loop.vertex_index]
     obj = bpy.data.objects.new(name, data)
     bpy.context.collection.objects.link(obj)
     obj.parent = rig
@@ -122,7 +170,14 @@ def plane(rig, name, path, origin, depth, bone, world, preset=None):
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
     mat.node_tree.links.new(tex.outputs["Alpha"], shader.inputs["Alpha"])
     data.materials.append(mat)
-    obj.vertex_groups.new(name=bone).add([0, 1, 2, 3], 1, "REPLACE")
+    if hair_path:
+        groups = {name: obj.vertex_groups.new(name=name) for name in HAIR_BONES}
+        for index, point in enumerate(points):
+            for joint, weight in hair_influences(point, hair_path):
+                if weight > 0:
+                    groups[joint].add([index], weight, "REPLACE")
+    else:
+        obj.vertex_groups.new(name=bone).add([0, 1, 2, 3], 1, "REPLACE")
     modifier = obj.modifiers.new("Paper skin", "ARMATURE")
     modifier.object = rig
 
@@ -253,7 +308,8 @@ def main():
                 plane(rig, f"cap-{name}", path, cap["origin"], DEPTH_STEP * part["z"] / 8,
                       mapping[part["parent"]], world)
             plane(rig, name, local_png(renderer.root, part["file"]), part["origin"],
-                  DEPTH_STEP * part["z"], mapping[name], world)
+                  DEPTH_STEP * part["z"], mapping[name], world,
+                  hair_path=(part["pivot"], *HAIR_POINTS) if name == "hair_tuft" else None)
         expression_art(renderer, reference, temp, rig, world)
         for obj in bpy.context.scene.objects:
             obj.select_set(obj == rig or obj.parent == rig)
@@ -271,6 +327,7 @@ def main():
         "height_of_source_canvas_m": HEIGHT, "depth_step_m": DEPTH_STEP,
         "rest_pose": "VRM Add-on normalized rest pose", "alpha_cutoff": .42,
         "reference_joints": reference_joints, "expression_presets": EXPRESSIONS,
+        "hair_bones": HAIR_BONES, "hair_grid": HAIR_GRID,
     })
 
 

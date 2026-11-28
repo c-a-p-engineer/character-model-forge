@@ -107,6 +107,13 @@ async function verify() {
     const data = await evaluate(`window.paperSequenceFrame(${JSON.stringify({ expressions: [preset] })})`);
     await writeFile(join(out, `face-${preset}.png`), Buffer.from(data, "base64"));
   }
+  for (const [name, state] of [
+    ["neutral", {}],
+    ...Object.keys(status.hairChecks).map(name => [name, { hair: { [name]: .26 } }]),
+  ]) {
+    const data = await evaluate(`window.paperSequenceFrame(${JSON.stringify(state)})`);
+    await writeFile(join(out, `hair-${name}.png`), Buffer.from(data, "base64"));
+  }
   if (voiceDirectory) {
     const voice = JSON.parse(await readFile(join(voiceDirectory, "zundamon-timing.json"), "utf8"));
     const fps = 24;

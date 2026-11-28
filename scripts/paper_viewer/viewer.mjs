@@ -72,6 +72,18 @@ try {
     }
   }
 
+  scene.updateMatrixWorld(true);
+  const tuft = part("hair_tuft");
+  const hair = manifest.hair_bones.map(name => {
+    const joint = tuft.skeleton.bones.find(bone => bone.name === name);
+    if (!joint) throw new Error(`Missing hair bone: ${name}`);
+    return {
+      name, joint, rest: joint.quaternion.clone(),
+      axis: new THREE.Vector3(0, 0, 1).applyQuaternion(
+        joint.getWorldQuaternion(new THREE.Quaternion()).invert()),
+    };
+  });
+  const bend = new THREE.Quaternion();
   const manager = vrm.expressionManager;
   const presets = manifest.expression_presets;
   const hipPosition = bones.hips.position.clone();
@@ -82,6 +94,10 @@ try {
     bones.hips.position.x += x;
     bones.hips.position.y += y;
     vrm.scene.rotation.y = state.turn ?? 0;
+    for (const { name, joint, rest, axis } of hair) {
+      bend.setFromAxisAngle(axis, state.hair?.[name] ?? 0);
+      joint.quaternion.copy(rest).multiply(bend);
+    }
     for (const preset of presets) manager.setValue(preset, Number(state.expressions?.includes(preset) ?? false));
     vrm.update(0);
     scene.updateMatrixWorld(true);
@@ -92,9 +108,9 @@ try {
       rightLowerArm: -.40 * wave, rightHand: wrist } });
   }
 
-  function vertex(mesh) {
-    const point = new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, 0);
-    mesh.applyBoneTransform(0, point);
+  function vertex(mesh, i = 0) {
+    const point = new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i);
+    mesh.applyBoneTransform(i, point);
     return mesh.localToWorld(point);
   }
 
@@ -132,6 +148,33 @@ try {
     throw new Error(`Whole-body pose did not move every sampled part: ${JSON.stringify(simultaneousMovementM)}`);
   }
   update();
+  const count = tuft.geometry.attributes.position.count;
+  const tuftVertices = () => Array.from({ length: count }, (_, i) => vertex(tuft, i));
+  const still = tuftVertices();
+  const stillImage = draw(0);
+  const weights = tuft.geometry.attributes.skinWeight;
+  const indices = tuft.geometry.attributes.skinIndex;
+  const rootIndex = tuft.skeleton.bones.indexOf(hair[0].joint);
+  const rootAnchors = still.map((_, i) => [0, 1, 2, 3].some(
+    c => indices.getComponent(i, c) === rootIndex && weights.getComponent(i, c) > .999)).map(
+      (root, i) => root ? i : -1).filter(i => i >= 0);
+  const blendedVertices = still.filter((_, i) =>
+    [0, 1, 2, 3].filter(c => weights.getComponent(i, c) > .01).length > 1).length;
+  if (!rootAnchors.length || !blendedVertices) throw new Error("Hair weighting lacks anchored or blended vertices");
+  const hairChecks = {};
+  for (const { name } of hair) {
+    update({ hair: { [name]: .26 } });
+    const changes = tuftVertices().map((point, i) => still[i].distanceTo(point));
+    const maxVertexDisplacementM = Math.max(...changes);
+    const maxRootDisplacementM = Math.max(...rootAnchors.map(i => changes[i]));
+    const changedRender = draw(0) !== stillImage;
+    if (maxVertexDisplacementM < .005 || !changedRender ||
+        (name === hair.at(-1).name && maxRootDisplacementM > 1e-5)) {
+      throw new Error(`Hair articulation failed for ${name}: ${maxVertexDisplacementM}, root ${maxRootDisplacementM}`);
+    }
+    hairChecks[name] = { maxVertexDisplacementM, maxRootDisplacementM, changedRender };
+  }
+  update();
   const startTurn = draw(0, 1.075);
   update({ turn: 2 * Math.PI });
   const endsAtStart = draw(0, 1.075) === startTurn;
@@ -151,7 +194,8 @@ try {
     headVertexDisplacementM: headChange,
     handVertexDisplacementM: handChange,
     resetErrorM: resetError,
-    expressionChecks, simultaneousMovementM, endsAtStart,
+    expressionChecks, simultaneousMovementM, endsAtStart, hairChecks,
+    hairMeshVertices: count, blendedHairVertices: blendedVertices,
     referenceJointAnglesRad: neutral,
   };
 } catch (error) {

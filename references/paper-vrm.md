@@ -20,11 +20,12 @@ Use a new output path for each run. The script checks the official ZIP against S
 
 | Output | Contents |
 | --- | --- |
-| `paper-avatar.vrm` | Embedded textures, 37 skinned mesh surfaces, 17 humanoid assignments and eight expression presets. |
+| `paper-avatar.vrm` | Embedded textures, 37 skinned mesh surfaces, 17 humanoid assignments, three additional tuft bones and eight expression presets. |
 | `export.json`, `viewer.json` | Source hash, source joint positions, viewer details, reference-stance angles and deformation checks. |
 | `comparison.png` | PNG rig reference, VRM reference stance, VRM default bind pose, left/right 15° and wave. |
 | `paper-motion.mp4` | Verification clip. The two-argument command makes the four-second silent geometry review. Add a voice directory for the full-body, expression, speech and turn review. |
 | `expressions.png` | Viewer-rendered samples of the eight supported expression presets. |
+| `hair-comparison.png`, `hair-detail.mp4` | Independent root, middle and tip poses, and a close-up of the animated tuft in the audio-enabled review. |
 | `report.json` | Export statistics, viewer evidence, image comparison and decoded video metadata. |
 
 ## Verified result and limits
@@ -45,9 +46,13 @@ bash scripts/run_paper_vrm.sh \
   output/suite-voice
 ```
 
-The audio-enabled review is 370 frames at 24 fps, about 15.4 seconds. It demonstrates simultaneous head, torso, hand and leg movement, then smile, surprise and blinking, speech with five vowel shapes, and one 360° root rotation. The Japanese sample starts at 6.55 seconds. The turn starts at 11.92 seconds. The first and last render of the turn match. At 0°, 90°, 180°, 270° and 360° the measured silhouette widths are approximately 282, 8, 282, 7 and 282 pixels. The video checks the result from the loaded VRM. Its motion sequence is defined in the review viewer.
+The audio-enabled review is 436 frames at 24 fps, about 18.2 seconds. It demonstrates simultaneous head, torso, hand and leg movement, then the three-bone tuft bend, smile, surprise and blinking, speech with five vowel shapes, and one 360° root rotation. The tuft is shown from 3.00 to 5.75 seconds. The Japanese sample starts at 9.30 seconds. The turn starts at 14.67 seconds. The first and last render of the turn match. At 0°, 90°, 180°, 270° and 360° the measured silhouette widths are approximately 282, 8, 282, 7 and 282 pixels. The video checks the result from the loaded VRM. Its motion sequence is defined in the review viewer.
 
 The standard VRM expressions `blink`, `happy`, `surprised`, `aa`, `ih`, `ou`, `ee` and `oh` use skinned face overlay planes with binary shape keys. The viewer verified that each preset activates a morph target and changes the image. It also verified displacement of actual skinned vertices on the head, torso, both hands and both feet in one pose. The demo selects one vowel at a time from the VOICEVOX phoneme timing. The voice credit is `VOICEVOX:ずんだもん`. [Audio usage guidelines](https://www.zunko.jp/con_ongen_kiyaku.html)
+
+## Tuft rig detail
+
+The four-head cowlick uses the existing PNG texture on a 16 × 10 quad grid with 187 vertices. Three connected bones follow the visible arc from the base through the middle to the tip. Each vertex is weighted to its nearest segment on the annotated curve, with linear blending between adjacent bones along the curve. The CPU viewer reported 71 vertices with nontrivial weights on two bones. It also verified actual skin deformation from each bone in isolation and zero displacement of root-only vertices when only the tip bends. The review animates the three controls with staggered timing, giving the tip a delayed follow-through. The existing 2D rig keeps its own configuration.
 
 ## Dependency and asset terms
 
