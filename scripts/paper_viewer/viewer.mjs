@@ -175,6 +175,30 @@ try {
     hairChecks[name] = { maxVertexDisplacementM, maxRootDisplacementM, changedRender };
   }
   update();
+  const shirt = part("torso");
+  const shirtVertices = Array.from({ length: shirt.geometry.attributes.position.count },
+    (_, i) => vertex(shirt, i));
+  const nearestShirtVertex = coordinates => {
+    const point = new THREE.Vector3().fromArray(coordinates);
+    let closest = 0;
+    for (let i = 1; i < shirtVertices.length; i++) {
+      if (shirtVertices[i].distanceToSquared(point) < shirtVertices[closest].distanceToSquared(point)) closest = i;
+    }
+    return closest;
+  };
+  const chestIndex = nearestShirtVertex(manifest.shirt_probes.chest);
+  const sleeveChecks = {};
+  for (const side of ["left", "right"]) {
+    const cuffIndex = nearestShirtVertex(manifest.shirt_probes[side]);
+    update({ angles: { [side + "UpperArm"]: side === "left" ? .45 : -.45 } });
+    const cuffDisplacementM = shirtVertices[cuffIndex].distanceTo(vertex(shirt, cuffIndex));
+    const chestDisplacementM = shirtVertices[chestIndex].distanceTo(vertex(shirt, chestIndex));
+    if (cuffDisplacementM < .025 || chestDisplacementM > 1e-5) {
+      throw new Error(`Sleeve failed for ${side}: cuff ${cuffDisplacementM}, chest ${chestDisplacementM}`);
+    }
+    sleeveChecks[side] = { cuffDisplacementM, chestDisplacementM };
+  }
+  update();
   const startTurn = draw(0, 1.075);
   update({ turn: 2 * Math.PI });
   const endsAtStart = draw(0, 1.075) === startTurn;
@@ -195,7 +219,7 @@ try {
     handVertexDisplacementM: handChange,
     resetErrorM: resetError,
     expressionChecks, simultaneousMovementM, endsAtStart, hairChecks,
-    hairMeshVertices: count, blendedHairVertices: blendedVertices,
+    hairMeshVertices: count, blendedHairVertices: blendedVertices, sleeveChecks,
     referenceJointAnglesRad: neutral,
   };
 } catch (error) {

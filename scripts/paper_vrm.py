@@ -21,6 +21,9 @@ HAIR_BONES = ("hair_tuft", "hair_tuft_mid", "hair_tuft_tip")
 # Native source pixels on the four-head cowlick's centerline, after the root pivot.
 HAIR_POINTS = ((502, 47), (548, 30), (602, 53))
 HAIR_GRID = (16, 10)
+SHIRT_GRID = (48, 56)
+GUIDE_SIZE = (433, 650)
+SHOULDERS = {"l": (169, 254), "r": (264, 254)}
 EXPRESSIONS = ("blink", "happy", "surprised", "aa", "ih", "ou", "ee", "oh")
 REQUIRED = {"hips", "spine", "head"} | {
     side + bone for side in ("left", "right")
@@ -32,6 +35,8 @@ def skeleton(renderer):
     parts = {part["id"]: part for part in renderer.parts}
     pivot = {name: part["pivot"] for name, part in parts.items()}
     width, height = renderer.rig["canvas"]
+    for side, (x, y) in SHOULDERS.items():
+        pivot[f"arm_{side}"] = (x * width / GUIDE_SIZE[0], y * height / GUIDE_SIZE[1])
     scale = HEIGHT / height
 
     def world(point, depth=0):
@@ -102,10 +107,10 @@ def skeleton(renderer):
     return rig, mapping, world
 
 
-def hair_grid(origin, size):
+def texture_grid(origin, size, divisions):
     x, y = origin
     width, height = size
-    cols, rows = HAIR_GRID
+    cols, rows = divisions
     uvs = [(col / cols, row / rows) for row in range(rows + 1) for col in range(cols + 1)]
     points = [(x + u * width, y + (1-v) * height) for u, v in uvs]
     faces = [(base, base + 1, base + cols + 2, base + cols + 1)
@@ -135,12 +140,30 @@ def hair_influences(point, path):
     return ((HAIR_BONES[1], 1-weight), (HAIR_BONES[2], weight))
 
 
-def plane(rig, name, path, origin, depth, bone, world, preset=None, hair_path=None):
+def shirt_influences(point, canvas):
+    """Blend the fixture's front sleeve fabric into the chest across the seams."""
+    x, y = (value * guide / size for value, guide, size in zip(
+        point, GUIDE_SIZE, canvas, strict=True,
+    ))
+    screen_left = x < GUIDE_SIZE[0] / 2
+    inward = x if screen_left else GUIDE_SIZE[0] - x
+
+    def ramp(value, low, high):
+        t = min(1, max(0, (value - low) / (high - low)))
+        return t*t*(3 - 2*t)
+
+    cuff = (1-ramp(inward, 161, 180)) * ramp(y, 240, 274) * (1-ramp(y, 302, 313))
+    side = "right" if screen_left else "left"
+    return (("chest", 1-cuff), (side + "UpperArm", cuff))
+
+
+def plane(rig, name, path, origin, depth, bone, world, preset=None, skinning=None):
     texture = bpy.data.images.load(str(path), check_existing=True)
     width, height = texture.size
     x, y = origin
-    if hair_path:
-        points, uvs, faces = hair_grid(origin, texture.size)
+    if skinning:
+        divisions, weights_for_point = skinning
+        points, uvs, faces = texture_grid(origin, texture.size, divisions)
     else:
         points = [(x, y+height), (x+width, y+height), (x+width, y), (x, y)]
         uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
@@ -166,15 +189,18 @@ def plane(rig, name, path, origin, depth, bone, world, preset=None, hair_path=No
     nodes = mat.node_tree.nodes
     tex = nodes.new("ShaderNodeTexImage")
     tex.image = texture
+    tex.extension = "EXTEND"
     shader = nodes.get("Principled BSDF")
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
     mat.node_tree.links.new(tex.outputs["Alpha"], shader.inputs["Alpha"])
     data.materials.append(mat)
-    if hair_path:
-        groups = {name: obj.vertex_groups.new(name=name) for name in HAIR_BONES}
+    if skinning:
+        groups = {}
         for index, point in enumerate(points):
-            for joint, weight in hair_influences(point, hair_path):
+            for joint, weight in weights_for_point(point):
                 if weight > 0:
+                    if joint not in groups:
+                        groups[joint] = obj.vertex_groups.new(name=joint)
                     groups[joint].add([index], weight, "REPLACE")
     else:
         obj.vertex_groups.new(name=bone).add([0, 1, 2, 3], 1, "REPLACE")
@@ -266,6 +292,10 @@ def finish_glb(raw, final):
         material.setdefault("extensions", {})["KHR_materials_unlit"] = {}
         material.update(alphaMode="MASK", alphaCutoff=.42,
                         doubleSided=not material.get("name", "").startswith("face-"))
+    # Alpha tiles use their full UV rectangle. Repeat sampling can pull opaque
+    # pixels from the opposite edge into a transparent row.
+    for sampler in gltf["samplers"]:
+        sampler.update(wrapS=33071, wrapT=33071)  # glTF CLAMP_TO_EDGE
     if "KHR_materials_unlit" not in gltf["extensionsUsed"]:
         gltf["extensionsUsed"].append("KHR_materials_unlit")
     payload = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode()
@@ -305,11 +335,19 @@ def main():
                 art.putalpha(ImageChops.multiply(art.getchannel("A"), mask))
                 path = temp / f"cap-{name}.png"
                 art.save(path)
+                # The sleeve and exposed arm now share the moved shoulder joint.
+                # The cuff bridge must move with them.
+                owner = name if name in ("arm_l", "arm_r") else part["parent"]
                 plane(rig, f"cap-{name}", path, cap["origin"], DEPTH_STEP * part["z"] / 8,
-                      mapping[part["parent"]], world)
+                      mapping[owner], world)
+            skinning = None
+            if name == "hair_tuft":
+                hair_path = (part["pivot"], *HAIR_POINTS)
+                skinning = (HAIR_GRID, lambda point: hair_influences(point, hair_path))
+            elif name == "torso":
+                skinning = (SHIRT_GRID, lambda point: shirt_influences(point, renderer.rig["canvas"]))
             plane(rig, name, local_png(renderer.root, part["file"]), part["origin"],
-                  DEPTH_STEP * part["z"], mapping[name], world,
-                  hair_path=(part["pivot"], *HAIR_POINTS) if name == "hair_tuft" else None)
+                  DEPTH_STEP * part["z"], mapping[name], world, skinning=skinning)
         expression_art(renderer, reference, temp, rig, world)
         for obj in bpy.context.scene.objects:
             obj.select_set(obj == rig or obj.parent == rig)
@@ -321,6 +359,13 @@ def main():
         meshes, bones = finish_glb(raw, output / "paper-avatar.vrm")
     reference_joints = {bone.name: [bone.head_local.x, bone.head_local.z, -bone.head_local.y]
                         for bone in rig.data.bones}
+    def probe(point):
+        native = [value * size / guide for value, size, guide in zip(
+            point, renderer.rig["canvas"], GUIDE_SIZE, strict=True,
+        )]
+        x, y, z = world(native)
+        return [x, z, -y]
+
     write_json(output / "export.json", {
         "blender": bpy.app.version_string, "vrm_addon": "4.10.5", "vrm_version": "1.0",
         "source": renderer.rig["source"], "humanoid_bones": bones, "skinned_meshes": meshes,
@@ -328,6 +373,10 @@ def main():
         "rest_pose": "VRM Add-on normalized rest pose", "alpha_cutoff": .42,
         "reference_joints": reference_joints, "expression_presets": EXPRESSIONS,
         "hair_bones": HAIR_BONES, "hair_grid": HAIR_GRID,
+        "texture_wrap": "CLAMP_TO_EDGE",
+        "shirt_grid": SHIRT_GRID,
+        "shirt_probes": {"right": probe((152, 289)), "left": probe((281, 289)),
+                         "chest": probe((216, 267))},
     })
 
 

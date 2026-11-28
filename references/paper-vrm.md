@@ -30,7 +30,7 @@ Use a new output path for each run. The script checks the official ZIP against S
 
 ## Verified result and limits
 
-Three.js 0.180.0 and three-vrm 3.6.0 independently loaded the VRM and found 37 skinned meshes using Chromium CPU rendering. Applying the normalized humanoid controls displaced an actual head vertex by about 0.059 m and hand vertex by about 0.357 m, then returned both to their original positions. The original short geometry review uses 60 frames at 15 fps. The embedded glTF JSON and VRMC_vrm extension also validated against the published schemas. [glTF schema revision](https://github.com/KhronosGroup/glTF/tree/da88a3bbbe168cc728eddf71fa5e1915cc2c0629/specification/2.0/schema) · [VRM schema revision](https://github.com/vrm-c/vrm-specification/tree/94e82dd346fa6cf0337c4421728640e5252dd38e/specification/VRMC_vrm-1.0/schema)
+Three.js 0.180.0 and three-vrm 3.6.0 independently loaded the VRM and found 37 skinned meshes using Chromium CPU rendering. Applying the normalized humanoid controls displaced an actual head vertex by about 0.059 m and hand vertex by about 0.404 m, then returned both to their original positions. The original short geometry review uses 60 frames at 15 fps. The embedded glTF JSON and VRMC_vrm extension also validated against the published schemas. [glTF schema revision](https://github.com/KhronosGroup/glTF/tree/da88a3bbbe168cc728eddf71fa5e1915cc2c0629/specification/2.0/schema) · [VRM schema revision](https://github.com/vrm-c/vrm-specification/tree/94e82dd346fa6cf0337c4421728640e5252dd38e/specification/VRMC_vrm-1.0/schema)
 
 The Add-on moves the arms and legs into its normalized bind pose when exporting. This exports as the normal default model stance. The review viewer restores the reference arm and leg directions using the joint positions in `export.json`. Aligning both sets of joints and keeping the inferred joint caps behind the main planes raised the front silhouette IoU from 0.819 in the bind pose to 0.996 in the restored stance. The final mean absolute RGB difference is 1.57 on the common background (0–255 scale). Thin seams can remain in a moved joint or angled view.
 
@@ -53,6 +53,12 @@ The standard VRM expressions `blink`, `happy`, `surprised`, `aa`, `ih`, `ou`, `e
 ## Tuft rig detail
 
 The four-head cowlick uses the existing PNG texture on a 16 × 10 quad grid with 187 vertices. Three connected bones follow the visible arc from the base through the middle to the tip. Each vertex is weighted to its nearest segment on the annotated curve, with linear blending between adjacent bones along the curve. The CPU viewer reported 71 vertices with nontrivial weights on two bones. It also verified actual skin deformation from each bone in isolation and zero displacement of root-only vertices when only the tip bends. The review animates the three controls with staggered timing, giving the tip a delayed follow-through. The existing 2D rig keeps its own configuration.
+
+## Shoulder and texture corrections
+
+The upper-arm bones start at the visible shoulders, above the earlier cutout pivots at the sleeve openings. The shirt is subdivided into a 48 × 56 grid. Its cuffs follow their respective upper-arm bones, and weights blend back to the chest along the shoulder and underarm. The hidden cuff fill follows the upper arm as well. The viewer moves each arm independently and checks that the corresponding cuff vertices move while the chest sample stays in place. In the current export the measured cuff movement is 43–44 mm per side, with zero displacement at the chest sample.
+
+Texture samplers clamp at the tile edges. The former repeat sampler could pull opaque shirt pixels from the opposite texture edge and draw a thin line between the ankles. In the restored front view, the reference-empty ankle crop had 28 nontransparent pixels before correction. The replay now requires zero in that crop.
 
 ## Dependency and asset terms
 

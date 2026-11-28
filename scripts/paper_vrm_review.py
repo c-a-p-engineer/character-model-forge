@@ -53,6 +53,22 @@ def check_turn(root, phase):
     return widths
 
 
+def ankle_gap(reference, front, exported):
+    """Find stray alpha in the reference-empty space between the ankles."""
+    left = exported["reference_joints"]["leftFoot"]
+    right = exported["reference_joints"]["rightFoot"]
+    meters_to_pixels = front.height / exported["height_of_source_canvas_m"]
+    x = round(front.width / 2 + (left[0] + right[0]) * meters_to_pixels / 2)
+    y = round(front.height - (left[1] + right[1]) * meters_to_pixels / 2)
+    half_width = round(abs(left[0] - right[0]) * meters_to_pixels / 7)
+    region = (x - half_width, y - 3, x + half_width, y + 27)
+    if reference.getchannel("A").crop(region).getbbox():
+        raise RuntimeError(f"Ankle regression region is occupied in the reference: {region}")
+    alpha = front.getchannel("A").crop(region)
+    stray = alpha.width * alpha.height - alpha.histogram()[0]
+    return {"box": region, "nontransparent_pixels": stray}
+
+
 def main(root, voice=None):
     viewer = read_json(root / "viewer.json")
     frames = viewer["frameCount"]
@@ -61,6 +77,10 @@ def main(root, voice=None):
     reference = Image.open(root / "reference.png").convert("RGBA").resize(
         front.size, Image.Resampling.LANCZOS)
     scores = compare(reference, front)
+    exported = read_json(root / "export.json")
+    gap = ankle_gap(reference, front, exported)
+    if gap["nontransparent_pixels"]:
+        raise RuntimeError(f"Unexpected rendered pixels between the ankles: {gap}")
     comparisons = [
         ("PNG rig, reference pose", reference), ("VRM, reference pose", front),
         ("VRM, default bind pose", Image.open(root / "bind-pose.png")),
@@ -140,7 +160,7 @@ def main(root, voice=None):
                         "-movflags", "+faststart", str(detail)], check=True)
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(detail),
                         "-f", "null", "-"], check=True)
-    write_json(root / "report.json", {"export": read_json(root / "export.json"), "viewer": viewer,
+    write_json(root / "report.json", {"export": exported, "viewer": viewer, "ankle_gap": gap,
                                       "front_comparison": scores, "video": stream, "audio": streams.get("audio"),
                                       "turn_widths_px": turn_widths})
 
