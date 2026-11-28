@@ -3,6 +3,7 @@ import bpy
 import numpy as np
 from PIL import Image, ImageFilter
 
+from stylized_face_flow import ramp, rear_flow
 from stylized_source_art import FABRIC_COLORS, HAIR_COLORS, projection_masks
 
 
@@ -59,6 +60,18 @@ def paint_atlases(model, source, palette, output):
             weight*=.77
         fallback=np.array([int(palette[name][i:i+2],16) for i in (0,2,4)])
         baked=fallback+(paint[:,:,:3]-fallback)*weight[:,:,None]
+        if obj.name=="Flowed hair cap":
+            for j,column in enumerate(np.linspace(0,2,256)):
+                if column<1:
+                    continue
+                u=column-1
+                mask=ramp(0.,.17,u)*(1.-ramp(.83,1.,u))
+                for i,(_,height,_) in enumerate(xyz[:,j]):
+                    valley,_=rear_flow(height,u)
+                    fade=ramp(65.,113.,height)*(1.-ramp(222.,232.,height))
+                    # An inferred low-contrast pigment line shares the mesh groove.
+                    baked[i,j]-=np.array([15.,19.,20.])*valley*mask*fade
+            np.clip(baked,0,255,out=baked)
         # Pad the texture seam with the same periodic column from either side.
         baked[:,-1]=baked[:,0]
         path=swatch_dir/(obj.name.replace(" ","-")+".png")

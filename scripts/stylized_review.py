@@ -157,6 +157,23 @@ def review(root, original, paper=None, previous=None, voice=None):
         "audio":audio, "previous_front_to_original":compare(reference,aligned(load(previous))) if previous else None})
 
 
+def compare_face_flow(previous, current):
+    """Matched close-ups isolate the local face and hair geometry change."""
+    result = {}
+    for name, views in (
+        ("orbital-comparison", ("face-open", "face-quarter", "face-profile", "blink-quarter")),
+        ("rear-flow-comparison", ("hair-rear-quarter", "hair-rear")),
+    ):
+        tiles=[]
+        for view in views:
+            before=load(previous/f"{view}.png")
+            after=load(current/f"{view}.png")
+            tiles.extend(((f"Before / {view}",before),(f"Current / {view}",after)))
+            result[view]=compare(before,after)
+        contact_sheet(tiles,current/f"{name}.png",columns=2,cell_size=(280,330))
+    write_json(current/"face-flow-comparison.json",result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output",type=Path)

@@ -18,6 +18,7 @@ from rig import Renderer, write_json
 from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
 from stylized_surface import DENSITIES, counts, lock_section, material_style
+from stylized_face_flow import orbital_depth, orbital_guides, orbital_rows, rear_hair_offset
 from stylized_views import fit_rear_hair, fit_visible_cheeks, load_views
 
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
@@ -84,6 +85,8 @@ class Model:
     guide_height = GUIDE_HEIGHT
     head_profile = HEAD_PROFILE
     face_rings = list(interpolate(HEAD_PROFILE,steps=8))
+    eyes = ()
+    detailed_flow = False
     material = staticmethod(material)
 
     def __init__(self, renderer, rig, world, budget, lens_locks):
@@ -200,13 +203,48 @@ class Model:
             rows.append(row)
         return self.rings(name, rows, color, influence, samples)
 
-    def face_depth(self, x, y):
+    def head_section(self, y):
         for a,b in zip(self.face_rings,self.face_rings[1:]):
             if a[1]<=y<=b[1]:
-                k=(y-a[1])/(b[1]-a[1])
-                center,_,d,rx,rd = [u+(v-u)*k for u,v in zip(a,b,strict=True)]
-                return d+rd*sqrt(max(.018,1-((x-center)/rx)**2))
-        return self.face_rings[-1][2]
+                weight=(y-a[1])/(b[1]-a[1])
+                return tuple(u+(v-u)*weight for u,v in zip(a,b,strict=True))
+        return self.face_rings[-1]
+
+    def face_depth(self, x, y):
+        center,_,d,rx,rd = self.head_section(y)
+        frontal=sqrt(max(.018,1-((x-center)/rx)**2))
+        if not self.face_rings[0][1] <= y <= self.face_rings[-1][1]:
+            return d
+        return d+rd*frontal+orbital_depth(x,y,frontal,self.eyes)
+
+    def detailed_head(self):
+        samples,steps=counts(80,8,self.budget,"face")
+        levels,angles=orbital_rows(list(interpolate(self.head_profile,steps)),samples,self.eyes)
+        rings=[]
+        for y in levels:
+            cx,_,d,rx,rd=self.head_section(y)
+            row=[]
+            for angle in angles:
+                x=cx+rx*cos(angle)
+                frontal=sin(angle)
+                depth=d+rd*frontal+orbital_depth(x,y,frontal,self.eyes)
+                row.append((x,y,depth))
+            rings.append(row)
+        return self.rings("Head",rings,"skin",lambda p: weights("head"),len(angles))
+
+    def flowed_cap(self, controls, influence):
+        _,steps=counts(88,11,self.budget,"body")
+        # The rear has eleven grooves. Keep enough samples across each groove.
+        samples=112
+        rings=[]
+        for x,y,d,rx,rd in interpolate(controls,steps):
+            row=[]
+            for col in range(samples):
+                angle=2*pi*col/samples
+                radial,hem=rear_hair_offset(y,angle)
+                row.append((x+(rx+radial)*cos(angle),y+hem,d+(rd+radial)*sin(angle)))
+            rings.append(row)
+        return self.rings("Flowed hair cap",rings,"hair",influence,samples)
 
     def facial_disk(self, name, color, surface, expression_surfaces=None):
         count = 28
@@ -267,7 +305,11 @@ class Model:
 
 
 def build_head(model, source, annotation, output, views, alignment):
-    model.lathe("Head",model.head_profile,"skin",lambda p: weights("head"),80,steps=8)
+    if model.detailed_flow:
+        model.eyes=orbital_guides(annotation["face"]["gaze"]["apertures"])
+        model.detailed_head()
+    else:
+        model.lathe("Head",model.head_profile,"skin",lambda p: weights("head"),80,steps=8)
     model.ball("Neck", (216,233,0),(18,27,18),"skin","neck")
     for side in (-1,1):
         ear_x = 216+side*63
@@ -293,7 +335,10 @@ def build_head(model, source, annotation, output, views, alignment):
         (216,115,-27,89,61),(216,162,-29,91,58),(216,191,-34,84,51),
         (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)]
     nape=fit_rear_hair(nape,views,alignment,GUIDE_HEIGHT)
-    model.lathe("Rear hair volume",nape,"hair",head,64,steps=8)
+    if model.detailed_flow:
+        model.flowed_cap(nape,head)
+    else:
+        model.lathe("Rear hair volume",nape,"hair",head,64,steps=8)
     for side in (-1,1):
         def lock(name, rows, color):
             model.tube(f"{name} {side}",[(216+side*x,y,d,w,h) for x,y,d,w,h in rows],color,head,40,steps=8)
@@ -306,14 +351,16 @@ def build_head(model, source, annotation, output, views, alignment):
                             (91,207,4,9,13),(82,225,13,.3,.4)],"hair")
         lock("Temple strand",[(28,81,25,11,12),(51,103,39,12,11),(60,133,46,12,11),
                               (62,165,37,9,14),(49,192,40,.5,.5)],"gold")
-        lock("Rear locks",[(27,76,-60,12,11),(48,110,-68,16,13),(64,154,-68,18,13),
-                           (65,188,-62,15,14),(52,221,-53,5,6),(43,228,-48,.4,.6)],"hair")
         lock("Nape inner lock",[(24,159,-60,13,12),(32,189,-67,15,10),
              (44,213,-63,12,9),(49,228,-52,.4,.5)],"underHair")
-        lock("Back surface lock",[(13,66,-48,6,7),(25,108,-79,13,9),(35,148,-86,16,8),
-             (43,179,-82,14,9),(38,215,-68,10,7),(31,229,-52,.5,.6)],"gold")
+        if not model.detailed_flow:
+            lock("Rear locks",[(27,76,-60,12,11),(48,110,-68,16,13),(64,154,-68,18,13),
+                               (65,188,-62,15,14),(52,221,-53,5,6),(43,228,-48,.4,.6)],"hair")
+            lock("Back surface lock",[(13,66,-48,6,7),(25,108,-79,13,9),(35,148,-86,16,8),
+                 (43,179,-82,14,9),(38,215,-68,10,7),(31,229,-52,.5,.6)],"gold")
         lock("Rear side lock",[(74,120,-40,10,13),(85,153,-47,11,13),(83,185,-49,11,12),
-                               (69,220,-45,5,7),(63,223,-43,.45,.55)],"hairShade")
+                               (69,220,-45,5,7),(63,223,-43,.45,.55)],
+             "hair" if model.detailed_flow else "hairShade")
         lock("Flyaway",[(79,115,14,4.2,3.5),(94,140,11,3.4,2.8),(104,158,10,2.5,2.2),
                         (106,174,9,2,1.6),(101,189,12,.25,.35)],"gold")
         lock("Outer bang",[(12,63,17,7,8),(27,80,37,13,12),(34,105,55,13,10),
@@ -472,6 +519,7 @@ def main():
     parser.add_argument("--uv-atlas",action="store_true")
     parser.add_argument("--views",type=Path)
     parser.add_argument("--fit-front-face",action="store_true")
+    parser.add_argument("--facial-flow-detail",action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if args.style=="mtoon" and not args.uv_atlas:
         parser.error("MToon requires UV atlases for the illustration colors")
@@ -488,6 +536,7 @@ def main():
     vrm = rig.data.vrm_addon_extension.vrm1
     vrm.meta.vrm_name = "Blonde red eyes — Stylized 3D"
     model = Model(renderer,rig,world,args.budget,args.lens_locks)
+    model.detailed_flow=args.facial_flow_detail
     detail = json.loads((Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes/rig-4heads-detail.json").read_text())
     transcription(model,detail)
     path = args.output.resolve()
@@ -526,7 +575,7 @@ def main():
         "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
         "source_painted_volumes":painted,"illustrated_eyes":True,
-        "reference_alignment":alignment,"visible_face_fit":face_fit,"budget_target":args.budget,"material_style":args.style,"lens_locks":args.lens_locks,"uv_atlas":args.uv_atlas,
+        "reference_alignment":alignment,"visible_face_fit":face_fit,"budget_target":args.budget,"material_style":args.style,"lens_locks":args.lens_locks,"uv_atlas":args.uv_atlas,"facial_flow_detail":args.facial_flow_detail,
     })
 
 

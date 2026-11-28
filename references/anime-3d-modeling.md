@@ -100,3 +100,35 @@ Separate technical gates include glTF Validator, the published VRM and MToon sch
 For the optional body clip, copy each checkpoint's `stylized-avatar.vrm` and `stylized-export.json` into an empty capture directory and run `node scripts/paper_viewer/verify.mjs CAPTURE_DIRECTORY --stylized --body-study`. The two 36-frame chapters share one angle and pose program for each movement. Use `stylized_review.make_video` to encode the capture, and stack before and after at equal size. The movement is in place.
 
 The follow-up needs matching side and rear illustrations and a second, visually distinct stylized character. Reuse the same camera files for the C–E ablations, record adaptation minutes rather than guessing, and keep separate appearance ratings before assigning a weighted total. Prioritize rear hair strand flow and eye-socket/topology design before further density changes.
+
+## Orbital relief and rear strand flow
+
+The next four-head pass keeps the previous MToon palette and motion rig as its control. The existing eye aperture annotations provide the position and size of the orbital field. Local loops follow those guides across the head surface. A bounded depth field recesses the aperture and adds a shallow brow and lower cheek rim. The open-eye surfaces and blink targets use the same depth function. The closed eye and the source iris art remain separate expression layers.
+
+The rear hair uses one continuous cap where the previous model had overlapping large rear lobes. A smoothly fanning groove field shapes the back from crown to nape. The groove depth fades into the crown and sides, and the tips subtly stagger along the nape. A low-contrast line shares the groove in the UV atlas. The rear uses inferred form while the front still uses the annotated source. The upper eye rim and nape retain their deliberately limited relief.
+
+The same camera renders the open, 45°, near-profile and 45° blinking eyes, plus the rear and rear-quarter hair. The revised rear silhouette matches 0.998 of the previous rear close-up by IoU. This measures stability against the earlier inference. Direct likeness needs side and rear drawings. The silhouette budget rose from 39,594 to 45,966 triangles, concentrated in the orbital loops and the grooved cap.
+
+```bash
+addon=output/paper-addons/VRM_Addon_for_Blender-4_10_5.zip
+mkdir output/anime-flow-before
+cp output/anime-study-verified/{stylized-avatar.vrm,stylized-export.json} output/anime-flow-before/
+node scripts/paper_viewer/verify.mjs output/anime-flow-before --stylized --stills
+bash scripts/run_stylized_vrm.sh "$addon" output/anime-face-flow \
+  --budget 30000 --lens-locks --uv-atlas --style mtoon --fit-front-face \
+  --facial-flow-detail --previous-front output/anime-study-verified/front.png \
+  --voice output/narrated-suite-voice
+PYTHONPATH=scripts /usr/bin/python3 - <<'PY_COMPARE'
+from pathlib import Path
+from stylized_review import compare_face_flow
+from stylized_benchmark import video
+out = Path("output/anime-face-flow")
+compare_face_flow(Path("output/anime-flow-before"), out)
+video(Path("output/anime-study-verified/stylized-motion.mp4"),
+      out/"stylized-motion.mp4", out/"before-after-portrait.mp4")
+PY_COMPARE
+```
+
+Next, fit the profile and hair silhouette when consistent reference views are available. Check the new orbital and cap kernels on a second hairstyle and face shape before generalizing the preset. Dedicated eyelid topology, gaze deformation and strand secondary motion remain open.
+
+The frontal source IoU was .8650 compared with .8652 before the pass. The voiced run decoded 328 frames and the 150 full-body frames cleared the clipping check. The before/after MP4 decoded at 1080 × 1920, 30 fps with AAC. Khronos glTF Validator reported zero errors and warnings. The VRM and MToon extension schema checks and 17 unit tests passed.

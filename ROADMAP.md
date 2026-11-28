@@ -129,6 +129,8 @@ The [source likeness pass](references/stylized-vrm.md#source-likeness-and-denser
 
 The [anime quality study](references/anime-3d-modeling.md) compares official examples, introduces lens-section hair with UV-baked source colors, and tests four tessellation bands in MToon. It retains a roughly 40k-triangle candidate and the prior 156k export. Next, use aligned real side and rear art to fit face and back-hair geometry. Add clothing contact QA, a held-out character, the B–E visual ablation, and a matched commercial chibi benchmark before setting an aggregate quality threshold.
 
+The [orbital and rear strand pass](references/anime-3d-modeling.md#orbital-relief-and-rear-strand-flow) adds aperture-driven orbital loops and a continuous grooved cap. Five-angle and blink renders are available. Profile and nape fitting against original views, dedicated eyelids, and a second character remain follow-up work.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

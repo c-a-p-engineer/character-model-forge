@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# -lt 2 ]]; then
-    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--stills]" >&2
+    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--facial-flow-detail] [--stills]" >&2
     exit 2
 fi
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -35,7 +35,7 @@ while [[ $# -gt 0 ]]; do
             export_options+=("$1" "$(realpath -e -- "${2:?Missing views manifest}")")
             shift 2
             ;;
-        --lens-locks|--uv-atlas|--fit-front-face)
+        --lens-locks|--uv-atlas|--fit-front-face|--facial-flow-detail)
             export_options+=("$1")
             shift
             ;;
