@@ -12,4 +12,8 @@ The numbers describe generation targets, not measured head-to-body ratios. Measu
 
 Use each PNG as an immutable reference. Inspect its actual alpha channel and silhouette before processing; do not assume perfect transparency or infer hidden anatomy as fact. Keep any masks, reconstructed parts, landmarks, rigs, renders and reports in separate output directories. Develop on the four-head fixture, then run the same general pipeline on the two- and six-head fixtures. Per-image annotations are allowed if explicit and separate from reusable code.
 
+## Four-head dataset
+
+The four-head dataset pairs the [front illustration](blonde-red-eyes-4heads.png) with its [part and joint guide](rig-4heads.json). The separate color-coded part map and skeleton reference are pending their original image files.
+
 See [manifest.json](manifest.json) for source provenance and Git blob identifiers. These images were uploaded by the repository owner for testing. No additional asset license is asserted here; see the repository's license policy before redistribution outside its intended use.
