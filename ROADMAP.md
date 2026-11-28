@@ -44,7 +44,7 @@ In the verified fixture, hair is part of the head group, and the body rig uses f
 
 Acceptance: demonstrate a measurable improvement over an initial candidate while passing technical and motion gates. Stop at target quality, budget limit, plateau or repeated regression; return the best verified result even when the target is unmet. Do not optimize solely for a static image score.
 
-The first mission checks whole-image similarity, joint coverage, stray components and clipping. Region-level metrics and regression coverage on other proportions remain open.
+The first mission checks whole-image similarity, joint coverage, stray components and clipping. The subsequent proportions check exercises the same motion suite on two-, four-, and six-head fixtures with separate guides. Region-level metrics and additional hairstyles and clothing remain open.
 
 ## v0.4 — Paper VRM
 

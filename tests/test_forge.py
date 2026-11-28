@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from forge import compare, detached_alpha, evaluate
+from forge import ALPHA, compare, detached_alpha, evaluate
 from rig import Renderer, build, compose, local_png, transform_point
 
 
@@ -60,6 +60,26 @@ class ForgeTest(unittest.TestCase):
                 self.assertNotEqual(neutral.getchannel("A").tobytes(), posed.getchannel("A").tobytes())
                 self.assertNotEqual(transforms[name], transforms["torso"])
         self.assertEqual(before, source_path.read_bytes())
+
+
+    def test_additional_proportions_use_the_same_rendering_controls(self):
+        for proportion in (2, 6):
+            with self.subTest(proportion=proportion), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp) / "model"
+                guide = GUIDE.with_name(f"rig-{proportion}heads.json")
+                _, source = build(guide, path, "bridged")
+                renderer = Renderer(path)
+                neutral, _ = renderer.render({})
+                self.assertEqual(compare(source, neutral)["rgb_mae_on_background"], 0)
+                left, _ = renderer.render({"gaze": -1})
+                right, _ = renderer.render({"gaze": 1})
+                self.assertNotEqual(left.tobytes(), right.tobytes())
+                self.assertEqual(left.getchannel("A").tobytes(), neutral.getchannel("A").tobytes())
+                posed, _ = renderer.render({"angles": {"arm_r": -31, "shin_l": 12}})
+                self.assertNotEqual(posed.getchannel("A").tobytes(), neutral.getchannel("A").tobytes())
+                for angle in (-13, 13):
+                    hair, _ = renderer.render({"angles": {"hair_tuft": angle}})
+                    self.assertGreater(hair.getchannel("A").point(ALPHA).getbbox()[1], 0)
 
 
 if __name__ == "__main__":

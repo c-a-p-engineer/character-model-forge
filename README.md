@@ -71,7 +71,7 @@ Place or link this checkout as `~/.agents/skills/character-model-forge` for Code
 
 ## Reference fixtures
 
-The [blonde/red-eyes reference set](examples/fixtures/blonde-red-eyes/README.md) contains three original PNGs with intended 2-, 4-, and 6-head proportions. The first mission is verified on the four-head fixture. The other two are reserved for a future generalization pass. See its [manifest](examples/fixtures/blonde-red-eyes/manifest.json) for provenance.
+The [blonde/red-eyes reference set](examples/fixtures/blonde-red-eyes/README.md) contains three original PNGs with intended 2-, 4-, and 6-head proportions. The two-, four-, and six-head fixtures each have an image-specific rig guide. All three are exercised with the same narrated full-body motion suite. See its [manifest](examples/fixtures/blonde-red-eyes/manifest.json) for provenance.
 
 ## License
 
