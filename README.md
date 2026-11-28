@@ -45,6 +45,10 @@ See [ROADMAP.md](ROADMAP.md) for milestones and acceptance criteria, and [AGENTS
 
 Candidate tools include Python, OpenCV, Pillow, Blender, PixiJS, and VRM tooling. No external GPU service or proprietary editor is required for the initial target.
 
+## Reference fixtures
+
+The [blonde/red-eyes reference set](examples/fixtures/blonde-red-eyes/README.md) contains three original PNGs with intended 2-, 4-, and 6-head proportions. Start with the four-head fixture, then test the other two for generalization. See its [manifest](examples/fixtures/blonde-red-eyes/manifest.json) for provenance.
+
 ## License
 
 Project code and documentation are licensed under the [MIT License](LICENSE). Third-party assets, model weights, dependencies, and user-supplied reference images remain subject to their own terms. Generated assets are not automatically relicensed under MIT.

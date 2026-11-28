@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "blonde-red-eyes",
+  "source": "AI-generated reference illustrations supplied by repository owner",
+  "proportion_labels": "generation targets, not measured ratios",
+  "fixtures": [
+    {
+      "id": "blonde-red-eyes-2heads",
+      "file": "blonde-red-eyes-2heads.png",
+      "target_heads": 2,
+      "role": "regression",
+      "git_blob_sha1": "ba923b7b0a14a463463a9f80a744ec55d066cf6c",
+      "size_bytes": 823590
+    },
+    {
+      "id": "blonde-red-eyes-4heads",
+      "file": "blonde-red-eyes-4heads.png",
+      "target_heads": 4,
+      "role": "primary",
+      "git_blob_sha1": "b47ded7fc6f039f641012353fa10bef7a5c0b51a",
+      "size_bytes": 1426011
+    },
+    {
+      "id": "blonde-red-eyes-6heads",
+      "file": "blonde-red-eyes-6heads.png",
+      "target_heads": 6,
+      "role": "regression",
+      "git_blob_sha1": "df3d9c891931c64eb9f9e5d5ee42110e63e558b2",
+      "size_bytes": 1373576
+    }
+  ],
+  "source_immutable": true
+}
