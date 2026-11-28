@@ -65,7 +65,7 @@ The [guide template](templates/guide-v1.json), [rigging notes](references/riggin
 
 Use the [motion suite](references/motion-suite.md) to render idle, blinking, horizontal gaze, tuft sway, left and right hand waves, knee and ankle motion, then timed speech. The runner checks each frame and produces one audio-enabled MP4 with numbered scene headers and optional VOICEVOX announcements.
 
-The [saved baseline](references/baseline.md) provides one CPU replay command for all three proportions, a pinned audio dependency list, and the selected next milestone.
+The [saved baseline](references/baseline.md) provides one CPU replay command for all three proportions, a pinned audio dependency list, and the saved verification criteria. The [next milestone](references/next-milestone.md) is Paper VRM, with the 2D improvements recorded for later.
 
 ### Use the agent skill
 

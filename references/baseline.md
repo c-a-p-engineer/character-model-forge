@@ -1,4 +1,4 @@
-# Narrated 2D baseline and next milestone
+# Narrated 2D baseline
 
 The saved baseline covers the existing 2-, 4-, and 6-head characters. Each uses its own annotated guide, the same eight-scene suite, and the same VOICEVOX narration and speech. The archive contains editable rig JSON and PNG tiles, three MP4s, pose sheets, per-run reports, the PCM speech and announcement inputs, and `checkpoint.json` with the Git revision, runtime versions, font hash and file hashes. The source illustrations and generation scripts live in Git. Asset and voice terms are documented in the [fixture notes](../examples/fixtures/blonde-red-eyes/README.md) and [motion guide](motion-suite.md).
 
@@ -29,8 +29,6 @@ for heads in 2 4 6; do
 done
 ```
 
-## Selected next milestone
+## Follow-up
 
-Improve **the wrist seam during the hand wave**, starting on the four-head fixture. The pose inspection already showed small contour notches on bent limbs. Each proportion now has a fixed playback and editable model, so the same wrist frames can be used for a direct visual comparison before the change is extended to the other proportions.
-
-Compare a small local overlap or image-space warp at the wrist against the current rig. Keep the result only if peak wrist poses and in-between frames show a smoother contour in close-up, the neutral render remains pixel-identical, and the existing motion checks continue to pass for all three proportions. Use the same motion and voice inputs with the saved checkpoint. Stop after a bounded comparison and record the best result. This checkpoint selects the milestone. Implementation belongs to the next work session.
+The project moves to [Paper VRM](next-milestone.md) from this checkpoint. The [deferred 2D improvements](next-milestone.md#deferred-2d-improvements) retain the wrist comparison and its acceptance criteria.
