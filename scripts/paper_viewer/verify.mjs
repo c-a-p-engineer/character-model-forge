@@ -12,21 +12,23 @@ import { motionPlan, motionState } from "./motion.mjs";
 
 const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
+const stylized = process.argv.includes("--stylized");
 const voiceDirectory = process.argv.slice(3).find(value => !value.startsWith("--"));
 const library = import.meta.dirname;
 const profile = await mkdtemp(join(tmpdir(), "forge-paper-chromium-"));
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
   const file = path === "/" ? join(library, "index.html")
-    : ["/viewer.mjs", "/motion.mjs", "/joint_metrics.mjs"].includes(path) ? join(library, path)
-    : ["/paper-avatar.vrm", "/export.json"].includes(path) ? join(out, path)
+    : ["/viewer.mjs", "/motion.mjs", "/joint_metrics.mjs", "/stylized.mjs"].includes(path) ? join(library, path)
+    : ["/paper-avatar.vrm", "/export.json", "/stylized-avatar.vrm", "/stylized-export.json"].includes(path) ? join(out, path)
     : /^\/node_modules\/[a-zA-Z0-9@_.\/-]+\.js$/.test(path) && path.split("/").every(p => p !== "..")
       ? join(library, path) : null;
   try {
     if (!file) throw new Error("Unknown path");
     const type = path === "/" ? "text/html" : path.endsWith(".vrm")
       ? "application/octet-stream" : "text/javascript";
-    const data = await readFile(file);
+    let data = await readFile(file);
+    if (path === "/" && stylized) data = data.toString().replace("/viewer.mjs", "/stylized.mjs");
     response.writeHead(200, { "Content-Type": type }).end(data);
   } catch {
     if (!response.headersSent) response.writeHead(404);
@@ -60,6 +62,38 @@ async function evaluate(expression) {
 async function capture(path, angle, tilt = 0, wave = 0, wrist = 0) {
   const base64 = await evaluate(`window.paperFrame(${angle}, ${tilt}, ${wave}, ${wrist})`);
   await writeFile(path, Buffer.from(base64, "base64"));
+}
+
+async function renderStylized(status) {
+  const poses = await evaluate("window.stylizedPoses");
+  async function render(path, state) {
+    const data = await evaluate(`window.stylizedFrame(${JSON.stringify(state)})`);
+    await writeFile(path, Buffer.from(data, "base64"));
+  }
+  for (const [id, pose] of Object.entries(poses)) await render(join(out,`${id}.png`),pose);
+  const influence = (pose, amount) => Object.fromEntries(Object.entries(pose.angles)
+    .map(([name, angles]) => [name, angles.map(angle => angle*amount)]));
+  const phases = [
+    ["turn", "360° 回転", 54, p => ({ azimuth:360*p })],
+    ...[["shoulder","肩と袖"],["elbow","肘を曲げる"],["knee","膝を曲げる"],["head-turn","首を回す"]]
+      .map(([id,label]) => [id,label,24,p => ({ azimuth:poses[id].azimuth,
+        angles:influence(poses[id], Math.sin(Math.PI*p)**2) })]),
+    ["blink","まばたき",24,p => ({ face:true,blink:Math.max(0,Math.sin(4*Math.PI*p))**8 })],
+  ];
+  const frames = join(out,"frames");
+  await mkdir(frames);
+  const chapters = [];
+  let index = 0;
+  for (const [id,label,count,pose] of phases) {
+    chapters.push({ id,label,start:index,count });
+    for (let i=0; i<count; i++) {
+      const filename = `${String(index++).padStart(3,"0")}.png`;
+      await render(join(frames,filename),pose(i/(count-1)));
+    }
+  }
+  await writeFile(join(out,"stylized-viewer.json"), JSON.stringify({
+    ...status, fps:18, frameCount:index, chapters,
+  },null,2)+"\n");
 }
 
 async function verify() {
@@ -98,7 +132,11 @@ async function verify() {
     if (status?.ready) break;
     await pause(50);
   }
-  if (!status?.ready) throw new Error("Timed out while loading paper VRM");
+  if (!status?.ready) throw new Error("Timed out while loading VRM");
+  if (stylized) {
+    await renderStylized(status);
+    return;
+  }
   const bindPose = await evaluate("window.paperBindFrame()");
   await writeFile(join(out, "bind-pose.png"), Buffer.from(bindPose, "base64"));
   await capture(join(out, "front.png"), 0);
@@ -189,7 +227,7 @@ async function verify() {
 
 try {
   const timeout = new Promise((_, reject) => {
-    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), voiceDirectory || quality ? 220000 : 120000);
+    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), voiceDirectory || quality || stylized ? 220000 : 120000);
   });
   await Promise.race([verify(), timeout]);
 } finally {

@@ -26,7 +26,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 | Mesh rig | Live2D-style facial and body deformation |
 | Layered / relief / multi-view sprite | 2.5D depth and limited view changes |
 | Paper VRM | Guided continuous meshes for 2-, 4- and 6-head proportions, plus a narrated four-head expression and speech review. [Joint suite and replay](references/paper-joints.md) · [Four-head speech review](references/paper-vrm.md). |
-| Stylized / full 3D VRM | Volumetric characters and motion reuse |
+| Stylized 3D VRM | Four-head volumetric prototype with a humanoid rig and blink. [Results and replay](references/stylized-vrm.md). |
 
 Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.
 
@@ -65,7 +65,7 @@ The [guide template](templates/guide-v1.json), [rigging notes](references/riggin
 
 Use the [motion suite](references/motion-suite.md) to render idle, blinking, horizontal gaze, tuft sway, left and right hand waves, knee and ankle motion, then timed speech. The runner checks each frame and produces one audio-enabled MP4 with numbered scene headers and optional VOICEVOX announcements.
 
-The [saved baseline](references/baseline.md) provides one CPU replay command for all three proportions, a pinned audio dependency list, and the saved verification criteria. The [next model](ROADMAP.md#next-model--four-head-stylized-3d-vrm) is a four-head stylized 3D VRM. See the [Paper VRM backlog](ROADMAP.md#paper-vrm-backlog--shoulder-and-sleeve-deformation) and [2D improvement backlog](references/next-milestone.md#deferred-2d-improvements) for follow-up work.
+The [saved baseline](references/baseline.md) provides one CPU replay command for all three proportions, a pinned audio dependency list, and the saved verification criteria. The [four-head stylized 3D VRM](references/stylized-vrm.md) is the current 3D prototype. See the [Paper VRM backlog](ROADMAP.md#paper-vrm-backlog--shoulder-and-sleeve-deformation) and [2D improvement backlog](references/next-milestone.md#deferred-2d-improvements) for follow-up work.
 
 ### Use the agent skill
 

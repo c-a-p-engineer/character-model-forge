@@ -1,0 +1,129 @@
+/** Render and exercise the volumetric VRM with independent three-vrm controls. */
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { VRMLoaderPlugin } from "@pixiv/three-vrm";
+
+window.paperStatus = { ready: false };
+try {
+  const loader = new GLTFLoader();
+  loader.register(parser => new VRMLoaderPlugin(parser));
+  const loaded = await loader.loadAsync("/stylized-avatar.vrm");
+  const vrm = loaded.userData.vrm;
+  if (!vrm) throw new Error("The independent loader did not recognize the VRM");
+  const manifest = await fetch("/stylized-export.json").then(response => response.json());
+  const scene = new THREE.Scene();
+  scene.add(vrm.scene, new THREE.HemisphereLight(0xfff6ee, 0xf0d9d2, 2.15));
+  const light = new THREE.DirectionalLight(0xfff4e1, 1.95);
+  light.position.set(-2, 3, 4);
+  const rim = new THREE.DirectionalLight(0xffe8cd, 1.25);
+  rim.position.set(1, 2, -3);
+  scene.add(light, rim);
+  const camera = new THREE.OrthographicCamera(-.72, .72, .96, -.96, .01, 10);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setSize(540,720);
+  renderer.setClearColor(0,0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = .9;
+
+  const meshes = new Map();
+  vrm.scene.traverse(mesh => {
+    if (mesh.isSkinnedMesh) {
+      mesh.frustumCulled = false;
+      meshes.set(loaded.parser.associations.get(mesh)?.meshes, mesh);
+    }
+  });
+  const controls = ["head", ...["left","right"].flatMap(side =>
+    ["UpperArm","LowerArm","UpperLeg","LowerLeg","Hand","Foot"].map(suffix => side+suffix))];
+  const bones = Object.fromEntries(controls.map(name => [name,vrm.humanoid.getNormalizedBoneNode(name)]));
+  if (controls.some(name => !bones[name])) throw new Error("Missing humanoid control");
+  const neutral = {};
+  scene.updateMatrixWorld(true);
+  for (const side of ["left","right"]) {
+    for (const [parent,child] of [["UpperArm","LowerArm"],["LowerArm","Hand"],["UpperLeg","LowerLeg"],["LowerLeg","Foot"]]) {
+      const a = side+parent;
+      const b = side+child;
+      const desired = new THREE.Vector3().fromArray(manifest.reference_joints[b]).sub(
+        new THREE.Vector3().fromArray(manifest.reference_joints[a]));
+      const current = bones[b].getWorldPosition(new THREE.Vector3()).sub(bones[a].getWorldPosition(new THREE.Vector3()));
+      const delta = Math.atan2(desired.y,desired.x)-Math.atan2(current.y,current.x);
+      neutral[a] = Math.atan2(Math.sin(delta),Math.cos(delta));
+      bones[a].rotation.z = neutral[a];
+      scene.updateMatrixWorld(true);
+    }
+  }
+  function update(state = {}) {
+    for (const name of controls) {
+      const [x,y,z] = state.angles?.[name] ?? [0,0,0];
+      bones[name].rotation.set(x,y,(neutral[name] ?? 0)+z,"ZYX");
+    }
+    vrm.expressionManager.setValue("blink",state.blink ?? 0);
+    vrm.update(0);
+    scene.updateMatrixWorld(true);
+  }
+
+  function draw(state = {}) {
+    update(state);
+    const azimuth = (state.azimuth ?? 0)%360 * Math.PI/180;
+    const center = state.face ? 1.28 : .81;
+    camera.zoom = state.face ? 2.55 : 1;
+    camera.updateProjectionMatrix();
+    camera.position.set(3*Math.sin(azimuth),center+.04,3*Math.cos(azimuth));
+    camera.lookAt(0,center,0);
+    renderer.render(scene,camera);
+    return renderer.domElement.toDataURL("image/png").split(",")[1];
+  }
+
+  const probes = [
+    ["shoulder","Sleeve left",{azimuth:25,angles:{leftUpperArm:[0,0,1.16]}}],
+    ["elbow","Arm right",{azimuth:-28,angles:{rightUpperArm:[0,0,-.64],rightLowerArm:[-.83,0,-.86]}},
+      {rightUpperArm:[0,0,-.64]}],
+    ["knee","Leg left",{azimuth:65,angles:{leftLowerLeg:[1.24,0,0]}}],
+    ["head-turn","Head",{angles:{head:[0,.52,0]}}],
+  ];
+  const sample = mesh => {
+    const positions = mesh.geometry.attributes.position;
+    return Array.from({length:positions.count},(_,i) => {
+      const vertex = new THREE.Vector3().fromBufferAttribute(positions,i);
+      return mesh.localToWorld(mesh.applyBoneTransform(i,vertex));
+    });
+  };
+  const maxMovement = (a,b) => Math.max(...a.map((point,i) => point.distanceTo(b[i])));
+  const measurements = {};
+  for (const [id,name,pose,baselineAngles] of probes) {
+    const mesh = meshes.get(manifest.mesh_indices[name]);
+    if (!mesh) throw new Error(`Could not locate skinned probe ${name}`);
+    const baseline = {azimuth:pose.azimuth, angles:baselineAngles};
+    const before = draw(baseline);
+    const rest = sample(mesh);
+    const after = draw(pose);
+    const movement = maxMovement(rest,sample(mesh));
+    update(baseline);
+    const reset = maxMovement(rest,sample(mesh));
+    if (movement < .025 || reset > .00001 || before === after) {
+      throw new Error(`Skin probe ${id} failed: movement=${movement}, reset=${reset}`);
+    }
+    measurements[id] = { maxSkinnedVertexMovementM:movement, resetErrorM:reset };
+  }
+  const open = draw({face:true});
+  const blink = draw({face:true,blink:1});
+  const blinkBinds = [...meshes.values()].reduce((sum,mesh) =>
+    sum+(mesh.morphTargetInfluences ?? []).filter(influence => influence>.99).length,0);
+  if (blinkBinds !== manifest.blink_bind_count || open === blink || open !== draw({face:true})) {
+    throw new Error(`Blink failed: ${blinkBinds} active binds`);
+  }
+  if (draw() !== draw({azimuth:360})) throw new Error("Turn does not return to the front");
+  window.stylizedFrame = draw;
+  window.stylizedPoses = Object.fromEntries([
+    ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["back",{azimuth:180}],
+    ["face-open",{face:true}],["blink",{face:true,blink:1}], ...probes.map(([id,,pose]) => [id,pose]),
+  ]);
+  window.paperStatus = {
+    ready:true, measurements, blinkBinds, skinnedMeshes:meshes.size,
+    renderer:renderer.getContext().getParameter(
+      renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL),
+    independentViewer:"three-vrm 3.6.0 / three.js 0.180.0",
+  };
+} catch (error) {
+  window.paperStatus = { error:String(error.stack ?? error) };
+}

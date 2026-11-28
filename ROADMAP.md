@@ -106,14 +106,20 @@ Acceptance: consistent appearance across documented supported view ranges; infer
 
 Acceptance: a complete volumetric rigged model with usable appearance and deformation; compare against the 2D and paper VRM baseline. Document reconstruction uncertainty.
 
-### Next model — Four-head stylized 3D VRM
+<a id="next-model--four-head-stylized-3d-vrm"></a>
 
-Build one volumetric model from the existing four-head front illustration and its annotated proportions. The first 3D pass tests whether the character reads consistently from the side and back and whether the arms, legs and head deform in depth. Volumetric geometry supports these tests directly. Layered 2.5D remains a separate option for shots that need strong frontal resemblance over a limited camera range.
+### Four-head stylized 3D VRM
+
+The first fixture-specific model has passed export, multi-view rendering, shoulder, elbow, knee, head-turn and blink checks. See the [results and replay](references/stylized-vrm.md). Generalizing the generator to other character designs remains open.
+
+The initial scope was to build one volumetric model from the existing four-head front illustration and its annotated proportions. The first 3D pass tests whether the character reads consistently from the side and back and whether the arms, legs and head deform in depth. Volumetric geometry supports these tests directly. Layered 2.5D remains a separate option for shots that need strong frontal resemblance over a limited camera range.
 
 1. Use headless Blender Python on CPU to block out the head, hair, torso, sleeves, arms and legs. Preserve the four-head proportions, blonde hair and cowlick, red eyes and main clothing shapes. Record the assumed side and rear shapes.
 2. Export a skinned VRM 1.0 and load it in the existing independent viewer. Render front, three-quarter, side and rear comparisons and a 360° turn. Require recognizable character features at the front and coherent hair, clothing and silhouette through the turn.
 3. Verify shoulder raise, elbow and knee bend, head turn and blink. Save the VRM, pose sheet, motion clip and replay command. Add speech and detailed cloth or hair deformation in a follow-up pass.
 4. Compare the front render with the source and Paper VRM. Use the same pose names where applicable. Report any visible distortion and identify inferred depth features separately from observable source details.
+
+Next, refine the frontal bangs, eye silhouette and T-shirt against the reference. Then add standard vowel expressions and rerun the existing speech review with the 3D model.
 
 ## v1.0 — Multi-backend Character Model Forge
 

@@ -1,0 +1,107 @@
+"""Compare the volumetric viewer renders and verify the decoded motion video."""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+from PIL import Image, ImageDraw, ImageFont
+
+from forge import ALPHA, background, compare, contact_sheet, detached_alpha
+from rig import read_json, write_json
+
+
+def load(path):
+    with Image.open(path) as image:
+        return image.convert("RGBA")
+
+
+def bounds(image):
+    return image.getchannel("A").point(ALPHA).getbbox()
+
+
+def aligned(image, height=552, canvas=(540, 720)):
+    crop = image.crop(bounds(image))
+    width = round(crop.width*height/crop.height)
+    crop = crop.resize((width,height),Image.Resampling.LANCZOS)
+    result = Image.new("RGBA",canvas)
+    result.alpha_composite(crop,((canvas[0]-width)//2,(canvas[1]-height)//2))
+    return result
+
+
+def clipped(image):
+    x0,y0,x1,y1 = bounds(image) or (0,0,0,0)
+    return x0 == 0 or y0 == 0 or x1 == image.width or y1 == image.height
+
+
+def make_video(root, viewer):
+    frames = sorted((root/"frames").glob("*.png"))
+    if len(frames) != viewer["frameCount"]:
+        raise ValueError("Incomplete viewer frame sequence")
+    font = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",22)
+    with tempfile.TemporaryDirectory() as directory:
+        for chapter in viewer["chapters"]:
+            start = chapter["start"]
+            for path in frames[start:start+chapter["count"]]:
+                render = load(path)
+                if chapter["id"] != "blink" and clipped(render):
+                    raise ValueError(f"Clipped full-body video frame: {path.name}")
+                body = background(render)
+                canvas = Image.new("RGB",(body.width,body.height+48),"#243247")
+                canvas.paste(body,(0,48))
+                ImageDraw.Draw(canvas).text((canvas.width//2,24),chapter["label"],
+                                             anchor="mm",fill="white",font=font)
+                canvas.save(Path(directory)/path.name,compress_level=1)
+        out = root/"stylized-motion.mp4"
+        subprocess.run(["ffmpeg","-nostdin","-v","error","-n","-framerate",str(viewer["fps"]),
+                        "-i",str(Path(directory)/"%03d.png"),"-c:v","libx264","-threads","2",
+                        "-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",str(out)],check=True)
+    subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(out),"-f","null","-"],check=True)
+    count = int(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-count_frames",
+        "-show_entries","stream=nb_read_frames","-of","default=nw=1:nk=1",str(out)],text=True))
+    if count != len(frames):
+        raise ValueError(f"Decoded {count} frames instead of {len(frames)}")
+    return count
+
+
+def review(root, original, paper=None):
+    names = ("front","three-quarter","side","back","shoulder","elbow","knee","head-turn","face-open","blink")
+    renders = {name:load(root/(name+".png")) for name in names}
+    front = aligned(renders["front"])
+    reference = aligned(load(original))
+    comparison = [("Original (aligned)",reference)]
+    if paper:
+        comparison.append(("Paper VRM (aligned)",aligned(load(paper))))
+    comparison.append(("Stylized 3D (aligned)",front))
+    contact_sheet(comparison,root/"comparison.png",columns=len(comparison))
+    contact_sheet(list(renders.items())[:8],root/"view-poses.png",columns=4)
+    contact_sheet([(name,renders[name]) for name in ("face-open","blink")],root/"blink-comparison.png",columns=2)
+    sizes = {}
+    for name,image in renders.items():
+        box = bounds(image)
+        if not box:
+            raise ValueError(f"Empty render: {name}")
+        if name not in ("face-open","blink") and clipped(image):
+            raise ValueError(f"Clipped full-body render: {name}")
+        sizes[name] = {"width_px":box[2]-box[0],"height_px":box[3]-box[1],
+                       "detached_quarter_pixels":detached_alpha(image.getchannel("A"))}
+    side_ratio = sizes["side"]["width_px"]/sizes["front"]["width_px"]
+    if side_ratio < .35:
+        raise ValueError(f"Side silhouette is too thin: {side_ratio:.3f}")
+    viewer = read_json(root/"stylized-viewer.json")
+    count = make_video(root,viewer)
+    write_json(root/"report.json",{"front_to_original":compare(reference,front),
+        "views":sizes,"side_to_front_width_ratio":side_ratio,"viewer":viewer,"decoded_frames":count,
+        "full_body_frames_unclipped":count-viewer["chapters"][-1]["count"]})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("source",type=Path)
+    parser.add_argument("--paper-front",type=Path)
+    args = parser.parse_args()
+    review(args.output,args.source,args.paper_front)
+
+
+if __name__ == "__main__":
+    main()
