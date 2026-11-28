@@ -10,18 +10,24 @@ import addon_utils
 import bmesh
 import bpy
 from mathutils import Vector
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_vrm import ADDON, REQUIRED, skeleton
 from rig import Renderer, write_json
 from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
+from stylized_source_art import eye_surface, paint_volumes
 
 # Design points use the fixture's 433 × 650 guide and depth in the same units.
 GUIDE_HEIGHT = 650
 GUIDE_WIDTH = 433
+HEAD_PROFILE = [(216,75,8,1,3),(216,84,8,27,25),(216,103,8,49,44),
+    (216,130,8,61,57),(216,153,9,65,60),(216,177,9,65,57),
+    (216,192,8,62,54),(216,206,8,52,47),(216,216,7,39,34),
+    (216,224,6,24,22),(216,227,6,7,9),(216,228,6,1,2)]
 VISEMES = ("aa", "ih", "ou", "ee", "oh")
 PALETTE = {
-    "skin": "FFD4BB", "ear": "F2AC94", "blush": "EE9A92",
+    "skin": "FFE0CA", "ear": "F2AC94", "blush": "EE9A92",
     "hair": "F6CA8F", "gold": "FFDA9F", "hairShade": "D6986D", "underHair": "C77F83",
     "ink": "49232A", "brow": "936044", "white": "FFF7F0", "iris": "B62F47",
     "irisLight": "F1636C", "pupil": "64263A", "shirt": "F2EDF7", "rib": "D6CCE1",
@@ -61,12 +67,12 @@ def catmull(a, b, c, d, t):
     return .5 * ((2*b) + (-a+c)*t + (2*a-5*b+4*c-d)*t*t + (-a+3*b-3*c+d)*t*t*t)
 
 
-def interpolate(rows):
+def interpolate(rows, steps=4):
     for i in range(len(rows)-1):
         previous = rows[max(0, i-1)]
         following = rows[min(len(rows)-1, i+2)]
-        for step in range(4):
-            yield tuple(catmull(a,b,c,d,step/4) for a,b,c,d in
+        for step in range(steps):
+            yield tuple(catmull(a,b,c,d,step/steps) for a,b,c,d in
                         zip(previous,rows[i],rows[i+1],following,strict=True))
     yield rows[-1]
 
@@ -74,6 +80,7 @@ def interpolate(rows):
 class Model:
     guide_width = GUIDE_WIDTH
     guide_height = GUIDE_HEIGHT
+    face_rings = list(interpolate(HEAD_PROFILE,steps=8))
     material = staticmethod(material)
 
     def __init__(self, renderer, rig, world):
@@ -144,10 +151,10 @@ class Model:
         faces.extend((tuple(reversed(range(samples))),tuple(range(len(points)-samples,len(points)))))
         return self.mesh(name, points, faces, color, influence)
 
-    def lathe(self, name, controls, color, influence, samples=32):
+    def lathe(self, name, controls, color, influence, samples=32, steps=4):
         rows = [[(x+max(.25,rx)*cos(t), y, d+max(.25,rd)*sin(t))
                  for t in (2*pi*n/samples for n in range(samples))]
-                for x,y,d,rx,rd in interpolate(controls)]
+                for x,y,d,rx,rd in interpolate(controls,steps)]
         return self.rings(name, rows, color, influence, samples)
 
     def ball(self, name, center, scale, color, joint="head"):
@@ -160,8 +167,8 @@ class Model:
                 for cx,cy,depth,a,b in controls]
         return self.rings(name, rows, color, lambda p: weights(joint), samples=32)
 
-    def tube(self, name, controls, color, influence, samples=16):
-        locations = list(interpolate(controls))
+    def tube(self, name, controls, color, influence, samples=16, steps=4):
+        locations = list(interpolate(controls,steps))
         rows = []
         for i,(x,y,d,rx,rd) in enumerate(locations):
             point = Vector((x,y,d))
@@ -176,7 +183,12 @@ class Model:
         return self.rings(name, rows, color, influence, samples)
 
     def face_depth(self, x, y):
-        return 9 + 59*sqrt(max(.018, 1-((x-216)/65)**2-((y-150)/76)**2))
+        for a,b in zip(self.face_rings,self.face_rings[1:]):
+            if a[1]<=y<=b[1]:
+                k=(y-a[1])/(b[1]-a[1])
+                center,_,d,rx,rd = [u+(v-u)*k for u,v in zip(a,b,strict=True)]
+                return d+rd*sqrt(max(.018,1-((x-center)/rx)**2))
+        return self.face_rings[-1][2]
 
     def facial_disk(self, name, color, surface, expression_surfaces=None):
         count = 28
@@ -190,25 +202,6 @@ class Model:
                 faces.append((a,b,b+count,a+count))
         self.mesh(name,uv,faces,color,lambda p: weights("head"),closed=False,
                   targets=expression_surfaces,surface=surface)
-
-    def patch(self, name, center, radius, color, offset, blink_center, slope=0, wing=0):
-        x,y = center
-        rx,ry = radius
-
-        def surface(point):
-            u,v = point
-            outer = max(0.,u if wing>0 else -u)
-            lift = outer**7 if wing else 0.
-            px = x+rx*u+wing*lift
-            py = y+ry*v+slope*u-2.4*lift
-            return px,py,self.face_depth(px,py)+offset
-
-        def close(point):
-            px,py,_ = surface(point)
-            py = blink_center+.06*(py-blink_center)
-            return px,py,self.face_depth(px,py)-3
-
-        self.facial_disk(name,color,surface,{"blink":close})
 
     def mouth(self):
         # Each layer uses the same UV disk for all expressions. Depth follows
@@ -255,39 +248,35 @@ class Model:
                          for x,y,r in path],color,lambda p: weights("head"),samples=8)
 
 
-def build_head(model):
-    model.ball("Head", (216,150,9),(65,76,59),"skin")
+def build_head(model, source, annotation, output):
+    model.lathe("Head",HEAD_PROFILE,"skin",lambda p: weights("head"),80,steps=8)
     model.ball("Neck", (216,233,0),(18,27,18),"skin","neck")
     for side in (-1,1):
         ear_x = 216+side*63
         model.ball(f"Ear {side}",(ear_x,183,10),(12,15,9),"skin")
         model.ball(f"Inner ear {side}",(ear_x+side*2,184,16),(6,9,4),"ear")
         x = 216+side*30
-        eye_y = 165
-        model.patch(f"Eye liner {side}",(x,eye_y),(20.5,15.5),"ink",1.7,eye_y,-side*2.6,side*4.5)
-        model.patch(f"Sclera {side}",(x,eye_y+2.1),(19.1,12.65),"white",2.3,eye_y,-side*2.5)
-        model.patch(f"Iris {side}",(x,eye_y+2),(10,12.1),"iris",3,eye_y)
-        model.patch(f"Iris glow {side}",(x,eye_y+7),(8.9,6.8),"irisLight",3.4,eye_y)
-        model.patch(f"Pupil {side}",(x,eye_y+.5),(4.8,8.7),"pupil",4,eye_y)
-        model.patch(f"Catchlight {side}",(x-4.1,eye_y-3.4),(3.25,3.9),"white",4.6,eye_y)
-        model.patch(f"Glint {side}",(x+5.8,eye_y+8),(1.6,2),"white",4.6,eye_y)
-        model.closed_eye(x,eye_y+2)
+        index = 0 if side<0 else 1
+        sx,sy = source.width/433,source.height/650
+        polygon = [(round(u*sx),round(v*sy)) for u,v in annotation["face"]["blink"][index]["mask"]]
+        eye_surface(model,source,polygon,"right" if side<0 else "left",output)
+        model.closed_eye(x,167)
         model.facial_curve(f"Brow {side}",[(x-15,140,.22),(x-7,137,.72),(x+3,136.5,.82),
                            (x+15,140,.18)],"brow",1.35)
         for i in (-1,0,1):
             u = 216+side*43+i*4
             model.facial_curve(f"Cheek {side} {i}",[(u-1.6,190,0.5),(u+1,186,1)],
                                "blush",1.1,1.2)
-    model.ball("Nose", (216,187,model.face_depth(216,187)-2.2),(3.6,4.5,4.3),"skin")
+    model.ball("Nose", (216,188,model.face_depth(216,188)-1.6),(3.05,3.7,3.4),"skin")
     model.mouth()
 
     head = lambda p: weights("head")
     model.lathe("Rear hair volume",[(216,37,-15,3,7),(216,48,-16,43,43),(216,75,-22,73,56),
         (216,115,-27,89,61),(216,162,-29,91,58),(216,191,-34,84,51),
-        (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)],"hair",head)
+        (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)],"hair",head,64,steps=8)
     for side in (-1,1):
         def lock(name, rows, color):
-            model.tube(f"{name} {side}",[(216+side*x,y,d,w,h) for x,y,d,w,h in rows],color,head)
+            model.tube(f"{name} {side}",[(216+side*x,y,d,w,h) for x,y,d,w,h in rows],color,head,40,steps=8)
 
         lock("Lower hair lining",[(66,132,-14,16,26),(73,166,-10,20,26),(69,202,-9,16,26),
                                   (60,224,0,12,14),(49,233,5,1,1)],"underHair")
@@ -305,18 +294,20 @@ def build_head(model):
              (43,179,-82,14,9),(38,215,-68,10,7),(31,229,-52,.5,.6)],"gold")
         lock("Rear side lock",[(74,120,-40,10,13),(85,153,-47,11,13),(83,185,-49,11,12),
                                (69,220,-45,5,7),(63,223,-43,.45,.55)],"hairShade")
+        lock("Flyaway",[(79,115,14,4.2,3.5),(94,140,11,3.4,2.8),(104,158,10,2.5,2.2),
+                        (106,174,9,2,1.6),(101,189,12,.25,.35)],"gold")
         lock("Outer bang",[(12,63,17,7,8),(27,80,37,13,12),(34,105,55,13,10),
                            (43,124,59,9,6),(51,146,55,.35,.45)],"hair")
     model.tube("Center bangs", [(208,60,26,11,13),(207,85,50,15,15),(207,111,61,16,10),
-                               (210,136,69,12,6),(217,153,67,7,3),(226,167,65,.3,.4)],"gold",head,24)
+                               (211,136,69,13,6),(215,151,68,8,3),(217,164,65,.3,.4)],"gold",head,56,steps=9)
     model.tube("Layered bang", [(211,64,24,6,9),(193,84,52,11,13),(181,112,59,11,10),
-                               (175,132,56,7,5),(163,149,49,.35,.45)],"gold",head)
-    for index,path in enumerate((
-        [(179,98,64,.3,.4),(179,104,68,3.5,.9),(178,110,69,.4,.4)],
-        [(197,96,68,.3,.4),(196,101,72,3,.9),(195,107,72,.4,.4)],
-        [(218,98,68,.3,.4),(219,104,73,3,.8),(219,110,74,.35,.4)],
-    )):
-        model.tube(f"Bang highlight {index}",path,"hairLight",head,12)
+                               (175,132,56,7,5),(163,149,49,.35,.45)],"gold",head,48,steps=8)
+    for side in (-1,1):
+        model.tube(f"Pointed front lock {side}",
+            [(216+side*x,y,d,w,t) for x,y,d,w,t in (
+                (42,73,41,7,7),(57,106,49,10,8),(65,133,48,11,7),
+                (67,157,44,9,6),(64,185,39,7,5),(56,200,37,.35,.4),
+            )],"gold",head,44,steps=8)
     root = model.pivots["hair_tuft"]
     def tuft_skin(point):
         p = Vector(point)
@@ -326,7 +317,7 @@ def build_head(model):
                 ("hair_tuft_mid",blend_mid*(1-blend_out)),("hair_tuft_tip",blend_out))
     model.tube("Cowlick",[(215,48,13,7,10),(207,34,13,8,9),(204,23,12,9,8),
                           (213,15,11,7,7),(227,13,10,5.5,5),(243,16,9,3,3),(254,22,9,.3,.3)],
-               "gold",tuft_skin,24)
+               "gold",tuft_skin,44,steps=8)
 
 
 def build_body(model):
@@ -338,7 +329,7 @@ def build_body(model):
     shirt = [(216,239,0,18,18),(216,248,-2,44,29),(216,263,-2,54,35),
         (216,297,-2,45,35),(216,329,-4,45,33),(216,361,-2,57,37),(216,382,0,64,41),
         (216,392,0,64,42),(216,395,0,61,41)]
-    model.lathe("T-shirt torso",shirt,"shirt",body_skin,40)
+    model.lathe("T-shirt torso",shirt,"shirt",body_skin,80,steps=9)
     ring_samples = list(interpolate(shirt))
     for name,color,points in (
         ("Left fabric fold","crease",[(181,303,0),(181,330,4),(173,351,0)]),
@@ -471,9 +462,14 @@ def main():
     model = Model(renderer,rig,world)
     detail = json.loads((Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes/rig-4heads-detail.json").read_text())
     transcription(model,detail)
-    build_head(model)
-    build_body(model)
     path = args.output.resolve()
+    reference_dir = Path(__file__).resolve().parents[1]/"examples/fixtures/blonde-red-eyes"
+    annotation = json.loads((reference_dir/"rig-4heads.json").read_text())
+    with Image.open(reference_dir/annotation["source"]) as original:
+        source=original.convert("RGBA")
+    build_head(model,source,annotation,path)
+    build_body(model)
+    painted=paint_volumes(model,source,linear)
     joints = {bone.name: [bone.head_local.x,bone.head_local.z,-bone.head_local.y]
               for bone in rig.data.bones}
     bpy.ops.wm.save_as_mainfile(filepath=str(path/"stylized-avatar.blend"))
@@ -487,6 +483,7 @@ def main():
     write_json(path/"stylized-export.json",inspect_vrm(vrm_file) | {
         "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
+        "source_painted_volumes":painted,"illustrated_eyes":True,
     })
 
 

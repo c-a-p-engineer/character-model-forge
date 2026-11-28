@@ -108,10 +108,24 @@ def review(root, original, paper=None, previous=None, voice=None):
     comparison = [("Original (aligned)",reference)]
     if paper:
         comparison.append(("Paper VRM (aligned)",aligned(load(paper))))
-    if previous:
-        comparison.append(("Previous 3D (aligned)",aligned(load(previous))))
+    previous_render = aligned(load(previous)) if previous else None
+    if previous_render:
+        comparison.append(("Previous 3D (aligned)",previous_render))
     comparison.append(("Refined 3D (aligned)",front))
     contact_sheet(comparison,root/"comparison.png",columns=len(comparison))
+    # This review backend's reference is the four-head design. Use an identical
+    # head crop in neutral alignment so the eye shape can be checked directly.
+    x0,y0,x1,y1 = bounds(reference)
+    center=(x0+x1)//2
+    height=y1-y0
+    half=round(height*.24)
+    head_box=(center-half,y0,center+half,y0+round(height*.365))
+    faces=[("Original",reference.crop(head_box))]
+    if previous_render:
+        faces.append(("Previous 3D",previous_render.crop(head_box)))
+    faces.append(("Current 3D",front.crop(head_box)))
+    contact_sheet(faces,root/"head-comparison.png",columns=len(faces),cell_size=(280,250))
+
     contact_sheet(list(renders.items())[:8],root/"view-poses.png",columns=4)
     contact_sheet([(name,renders[name]) for name in ("face-open","blink")],root/"blink-comparison.png",columns=2)
     viseme_names = ("aa","ih","ou","ee","oh")

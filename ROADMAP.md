@@ -123,6 +123,8 @@ The [front refinement and VOICEVOX review](references/stylized-vrm.md#front-refi
 
 The [4-head detail pass](references/stylized-vrm.md#four-head-detail-pass-from-the-front-diagrams) integrates front-view diagram landmarks, finger joints, hollow sleeves and extra rear hair geometry. Side and rear reference fitting, finger contact tests and hair physics remain follow-up work.
 
+The [source likeness pass](references/stylized-vrm.md#source-likeness-and-denser-meshes) refines the cheek and hair geometry, transfers original eye artwork onto curved skinned surfaces and bakes selected source colors into the front-facing mesh. Next, fit the profile, nape and sleeve silhouette against side and rear references when available.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

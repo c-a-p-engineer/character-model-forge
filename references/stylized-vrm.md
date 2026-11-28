@@ -77,3 +77,29 @@ The same runner emits the VRM, editable Blender file, full-body angle and pose s
 The next review should compare the profile and nape against side and rear drawings, if available, and inspect finger-to-palm contact at deeper flexion. Dynamic hair physics and whole-mesh collision checks are open.
 
 The final file has 49 humanoid assignments, 65,848 triangles and a size of 1.79 MB. The aligned frontal silhouette improved from 0.860 to 0.869 IoU against the source. The right index mesh moved by up to 28 mm in the finger pose and the distal arm moved by up to 13 mm in the independent wrist test. The cowlick moved by up to 58 mm. All sampled meshes returned to their neutral positions. Khronos glTF Validator reported zero errors and warnings, and the VRM 1.0 extension validated against the published schema. The 18.22 s video decoded all 328 frames, with no clipping in the 150 full-body frames. The decoded VOICEVOX onset measured 12.98 s.
+
+## Source likeness and denser meshes
+
+This four-head pass fits a more gradual cheek and chin profile, adds pointed flyaway volumes, and increases resolution around the curved head, the individual hair locks, the shirt and the sleeve rims. The eyes use color and ink from two regions of the original PNG, mapped onto small skinned curved surfaces. Their blink targets retract them into the head while the closed lids appear. Side and back remain modeled volumes. The neck, hands, finger joints, and five vowel expressions from the detail pass remain in the export.
+
+The source colors for hair and garments are baked into vertex colors on the existing 3D surfaces. A front-facing mask limits the projection by surface angle and by local material palette. The transfer keeps compatible highlights, shirt shadows and cloth colors across the front. The color fades into authored materials toward the sides. The first candidate kept stronger front ink and achieved 7.58 mean absolute RGB error against the aligned PNG. The held-out inspection showed broken ink fragments where the front drawing and the mesh contours did not align on the hair and shorts. The final candidate reduces those fragments by rejecting out-of-palette tones and softening the transition.
+
+| Aligned front metric | Previous 3D detail pass | Source likeness pass |
+| --- | ---: | ---: |
+| Absolute RGB error on the common background, 0–255 scale | 8.67 | 7.90 |
+| Silhouette IoU | 0.8686 | 0.8681 |
+| Exported triangles | 65,848 | 156,148 |
+| VRM bytes | 1,793,848 | 4,505,688 |
+
+The RGB error fell by 8.9% relative to the previous detail pass. The frontal silhouette score stayed near 0.868. The final model retains 49 humanoid mappings. Khronos glTF Validator found zero errors and warnings. The VRM 1.0 extension passed the published schema. The exported file includes 24 vertex-painted primitives and two embedded eye textures. The depth and rear silhouette are inferred from front reference material.
+
+```bash
+addon=output/paper-addons/VRM_Addon_for_Blender-4_10_5.zip
+bash scripts/run_stylized_vrm.sh "$addon" output/stylized-original-fit \
+  --previous-front output/stylized-four-head-detail/front.png \
+  --voice output/narrated-suite-voice
+```
+
+Use `head-comparison.png` for the source and before/after head crop, `comparison.png` for their full silhouettes, and `view-poses.png` for the side, back and animated controls. For an exact before/after comparison, generate the previous image from Git revision `1573ec5`.
+
+The voiced run decoded all 328 frames (18.22 s). All 150 full-body frames passed the clipping check. The independent viewer exercised turn, wrist, fingers, cowlick, blink and the five speech vowels, and the decoded voice began at 12.98 s. The two eye textures are packed into the editable Blender file.

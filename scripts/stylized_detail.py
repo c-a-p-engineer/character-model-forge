@@ -103,9 +103,10 @@ def sleeve_opening(model, side, arm, elbow, skin):
     across = Vector((axis.y,-axis.x,0)).normalized()
     front = across.cross(axis)
     # Profiles travel down the outside and back up the inside, closing the rim.
-    sections = ((-.14,15,18),(.15,24,26),(.34,23,25),(.59,21,23),(.65,20,22),
-                (.65,17.4,19.4),(.57,17.8,19.8),(.32,20.2,22.1),(.12,21.4,23.5),(-.14,12,15))
-    n = 24
+    sections = ((-.14,15,18),(.05,23,25),(.15,25,26),(.34,25,25),(.48,24,24),
+                (.59,23,23),(.65,22,22),(.65,19.4,19.4),(.57,20,19.8),(.38,21.2,22.1),
+                (.12,21.4,23.5),(-.14,12,15))
+    n = 40
     points = []
     for t,rx,rd in sections:
         center = arm.lerp(elbow,t)
@@ -119,5 +120,5 @@ def sleeve_opening(model, side, arm, elbow, skin):
     sleeve = model.mesh("Sleeve "+side,points,faces,"shirt",skin)
     sleeve.data.materials.append(model.material("rib"))
     for polygon in sleeve.data.polygons:
-        if 4*n <= polygon.index < 7*n:
+        if 6*n <= polygon.index < 9*n:
             polygon.material_index = 1
