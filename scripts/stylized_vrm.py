@@ -15,6 +15,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_vrm import ADDON, REQUIRED, skeleton
 from rig import Renderer, write_json
+from stylized_anime_head import cap_hem, face_relief, layered_lens
 from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
 from stylized_surface import DENSITIES, counts, lock_section, material_style
@@ -89,6 +90,8 @@ class Model:
     face_rings = list(interpolate(HEAD_PROFILE,steps=8))
     eyes = ()
     detailed_flow = False
+    anime_head = False
+    reference_finish = False
     material = staticmethod(material)
 
     def __init__(self, renderer, rig, world, budget, lens_locks):
@@ -186,6 +189,8 @@ class Model:
         feature = "finger" if name.startswith("Finger") else "face" if name in ("Mouth","Smile") else "body"
         samples,steps=counts(samples,steps,self.budget,feature)
         lens=self.lens_locks and color in ("hair","gold","hairShade","underHair","hairLight")
+        layered = self.anime_head and lens and name.startswith(
+            ("Center bangs","Outer bang","Layered bang","Pointed front lock","Side hair","Temple strand"))
         locations = list(interpolate(controls,steps))
         rows = []
         for i,(x,y,d,rx,rd) in enumerate(locations):
@@ -208,10 +213,22 @@ class Model:
                 rd *= .94 - .36 * smooth(.22, .95, position)
                 rx *= 1. - .35 * smooth(.68, 1., position)
                 point.z -= 2.4 * (1. - smooth(.05, .35, position))
+            if layered:
+                t = i / (len(locations)-1)
+                rd *= .83-.29*smooth(.30,.95,t)
+                rx *= 1.-.22*smooth(.69,1.,t)
+                point.z -= 2.2*(1.-smooth(0.,.33,t))
+                if name == "Center bangs":
+                    point.y += 4.5*smooth(.52,1.,t)
             for j in range(samples):
                 angle=2*pi*j/samples
                 width,depth=max(.1,rx),max(.1,rd)
-                u,v=lock_section(angle,width,depth) if lens else (width*cos(angle),depth*sin(angle))
+                if layered:
+                    u,v=layered_lens(angle,width,depth)
+                elif lens:
+                    u,v=lock_section(angle,width,depth)
+                else:
+                    u,v=width*cos(angle),depth*sin(angle)
                 row.append(point+side*u+forward*v)
             rows.append(row)
         return self.rings(name, rows, color, influence, samples)
@@ -228,11 +245,20 @@ class Model:
         frontal=sqrt(max(.018,1-((x-center)/rx)**2))
         if not self.face_rings[0][1] <= y <= self.face_rings[-1][1]:
             return d
-        return d+rd*frontal+orbital_depth(x,y,frontal,self.eyes)
+        return d+rd*frontal+self.posed_face_relief(x,y,center,frontal)
+
+    def posed_face_relief(self, x, y, center, frontal):
+        depth = orbital_depth(x,y,frontal,self.eyes)
+        if self.anime_head:
+            depth += face_relief(x,y,center,frontal)
+        return depth
 
     def detailed_head(self):
         samples,steps=counts(80,8,self.budget,"face")
         levels,angles=orbital_rows(list(interpolate(self.head_profile,steps)),samples,self.eyes)
+        if self.anime_head:
+            levels = sorted(set(levels) | {174.,181.,185.,188.,191.,195.,199.,213.,216.,219.})
+            angles = sorted(set(angles) | {pi/2+i*.028 for i in range(-5,6)})
         rings=[]
         for y in levels:
             cx,_,d,rx,rd=self.head_section(y)
@@ -240,7 +266,7 @@ class Model:
             for angle in angles:
                 x=cx+rx*cos(angle)
                 frontal=sin(angle)
-                depth=d+rd*frontal+orbital_depth(x,y,frontal,self.eyes)
+                depth=d+rd*frontal+self.posed_face_relief(x,y,cx,frontal)
                 row.append((x,y,depth))
             rings.append(row)
         head = self.rings("Head",rings,"skin",lambda p: weights("head"),len(angles))
@@ -262,9 +288,13 @@ class Model:
             x,y,d,rx,rd = row
             radial,hem = rear_hair_offset(y,angle)
             section = 1. + (width - 1.) * smooth(0., .80, -sin(angle))
+            if self.anime_head:
+                inset, edge = cap_hem(y,angle)
+                radial += inset
+                hem += edge
             if guides and self.hair_variant == "shell":
                 hem += hem_offset(angle, (y-controls[0][1])/(controls[-1][1]-controls[0][1]), guides)
-            return (x+(rx+radial)*section*cos(angle), y+hem, d+(rd+radial)*sin(angle))
+            return (x+max(.5,rx+radial)*section*cos(angle), y+hem, d+max(.5,rd+radial)*sin(angle))
 
         rings = [[cross_section(row,width,2*pi*col/samples) for col in range(samples)]
                  for row,width in zip(profile,widths,strict=True)]
@@ -363,13 +393,18 @@ def build_head(model, source, annotation, output, views, alignment):
             u = 216+side*43+i*4
             model.facial_curve(f"Cheek {side} {i}",[(u-1.6,190,0.5),(u+1,186,1)],
                                "blush",1.1,1.2)
-    model.ball("Nose", (216,188,model.face_depth(216,188)-1.6),(3.05,3.7,3.4),"skin")
+    if not model.anime_head:
+        model.ball("Nose", (216,188,model.face_depth(216,188)-1.6),(3.05,3.7,3.4),"skin")
     model.mouth()
 
     head = lambda p: weights("head")
     nape = [(216,37,-15,3,7),(216,48,-16,43,43),(216,75,-22,73,56),
         (216,115,-27,89,61),(216,162,-29,91,58),(216,191,-34,84,51),
         (216,217,-30,72,43),(216,229,-25,46,29),(216,231,-22,7,12)]
+    if model.anime_head:
+        # A shorter open-looking hem returns inward underneath. Avoid a
+        # horizontal disk at chin height spanning the entire rear shell.
+        nape[-3:] = [(216,213,-31,76,46),(216,223,-27,57,35),(216,219,-24,8,14)]
     nape=fit_rear_hair(nape,views,alignment,GUIDE_HEIGHT)
     if model.detailed_flow:
         posterior_width = None
@@ -388,8 +423,14 @@ def build_head(model, source, annotation, output, views, alignment):
             model.tube(f"{name} {side}",[(216+side*x,y,d,w,h) for x,y,d,w,h in rows],color,head,40,steps=8)
 
         if not model.hair_guides:
-            lock("Lower hair lining",[(66,132,-14,16,26),(73,166,-10,20,26),(69,202,-9,16,26),
-                                  (60,224,0,12,14),(49,233,5,1,1)],"underHair")
+            lining = [(66,132,-14,16,26),(73,166,-10,20,26),(69,202,-9,16,26),
+                      (60,224,0,12,14),(49,233,5,1,1)]
+            if model.anime_head:
+                # Narrow the visible lining at the jaw and taper its end behind
+                # the outer locks. Keep the warm inner color seen in front.
+                lining = [(66,132,-15,15,22),(73,166,-12,18,23),(68,199,-10,14,22),
+                          (59,218,-1,9,14),(48,229,4,.45,.55)]
+            lock("Lower hair lining",lining,"underHair")
         lock("Side hair",[(29,62,-3,12,16),(59,80,9,19,20),(75,119,19,18,24),
                           (84,164,22,14,18),(81,199,24,12,15),(62,225,32,.30,.45)],"gold")
         lock("Side strand",[(67,108,-10,8,13),(83,140,5,11,18),(90,177,0,12,17),
@@ -397,8 +438,12 @@ def build_head(model, source, annotation, output, views, alignment):
         lock("Temple strand",[(28,81,25,11,12),(51,103,39,12,11),(60,133,46,12,11),
                               (62,165,37,9,14),(49,192,40,.5,.5)],"gold")
         if not model.hair_guides:
-            lock("Nape inner lock",[(24,159,-60,13,12),(32,189,-67,15,10),
-             (44,213,-63,12,9),(49,228,-52,.4,.5)],"underHair")
+            inner_nape = [(24,159,-60,13,12),(32,189,-67,15,10),
+                          (44,213,-63,12,9),(49,228,-52,.4,.5)]
+            if model.anime_head:
+                inner_nape = [(24,159,-53,13,11),(32,185,-55,13,9),
+                              (44,206,-52,9,7),(49,221,-43,.4,.5)]
+            lock("Nape inner lock",inner_nape,"underHair")
         if not model.detailed_flow:
             lock("Rear locks",[(27,76,-60,12,11),(48,110,-68,16,13),(64,154,-68,18,13),
                                (65,188,-62,15,14),(52,221,-53,5,6),(43,228,-48,.4,.6)],"hair")
@@ -580,6 +625,7 @@ def main():
     parser.add_argument("--refine-hair",action="store_true")
     parser.add_argument("--rear-hair-pigment",action="store_true")
     parser.add_argument("--reference-finish",action="store_true")
+    parser.add_argument("--anime-head",action="store_true")
     parser.add_argument("--hair-guides",type=Path)
     parser.add_argument("--hair-variant",choices=("shell","ribbon"),default="ribbon")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -587,6 +633,8 @@ def main():
         parser.error("MToon requires UV atlases for the illustration colors")
     if args.reference_finish and (not args.views or args.style != "mtoon"):
         parser.error("--reference-finish requires --views and --style mtoon")
+    if args.anime_head and not (args.facial_flow_detail and args.lens_locks):
+        parser.error("--anime-head requires --facial-flow-detail and --lens-locks")
     renderer = Renderer(args.model.resolve())
     if renderer.rig["id"] != "blonde-red-eyes-4heads":
         raise ValueError("This design preset is indexed to the four-head fixture")
@@ -603,6 +651,7 @@ def main():
     model.detailed_flow=args.facial_flow_detail
     model.refine_hair=args.refine_hair
     model.reference_finish=args.reference_finish
+    model.anime_head=args.anime_head
     model.hair_guides=json.loads(args.hair_guides.read_text())["guides"] if args.hair_guides else ()
     model.hair_variant=args.hair_variant
     if model.hair_guides and not (args.facial_flow_detail and args.refine_hair and args.uv_atlas):
@@ -656,7 +705,7 @@ def main():
         "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
         "source_painted_volumes":painted,"illustrated_eyes":True,
-        "reference_finish":args.reference_finish,"shirt_fit":shirt_fit,
+        "reference_finish":args.reference_finish,"anime_head":args.anime_head,"shirt_fit":shirt_fit,
         "reference_alignment":alignment,"visible_face_fit":face_fit,"budget_target":args.budget,"material_style":args.style,"lens_locks":args.lens_locks,"uv_atlas":args.uv_atlas,"facial_flow_detail":args.facial_flow_detail,
     })
 

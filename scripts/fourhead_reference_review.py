@@ -45,12 +45,16 @@ def main():
     for name in ("out","views","baseline","fit"):
         cli.add_argument(name,type=Path)
     cli.add_argument("--video",action="store_true")
+    cli.add_argument("--head",action="store_true",help="Include the close-up head comparison")
+    cli.add_argument("--labels",nargs=2,default=("D3","Reference fit"))
     args=cli.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
     refs = json.loads(args.views.read_text())
     captures = (("front","front"),("side","side-right"),("rear","back"))
     references = {name: image(args.views.parent/refs[name]["image"]) for name,_ in captures}
-    candidates = {"D3":args.baseline,"Reference fit":args.fit}
+    if args.labels[0] == args.labels[1]:
+        cli.error("Baseline and fit labels must be distinct")
+    candidates = dict(zip(args.labels,(args.baseline,args.fit),strict=True))
     tiles = [(f"Original {name}",crop(references[name])) for name,_ in captures]
     report = {}
     for label,folder in candidates.items():
@@ -67,6 +71,11 @@ def main():
                    for label,folder in candidates.items()
                    for shot in ("three-quarter","face-open","face-quarter","blink","viseme-aa","knee")],
                   args.out/"model-and-motion.png",columns=6,cell_size=(185,242))
+    if args.head:
+        angles = ("face-open","face-quarter","face-profile","hair-rear-quarter","hair-rear")
+        contact_sheet([(f"{label} | {shot}",image(folder/f"{shot}.png"))
+                       for label,folder in candidates.items() for shot in angles],
+                      args.out/"head-comparison.png",columns=5,cell_size=(240,275))
     (args.out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     if args.video:
         video(candidates,args.out/"motion.mp4")

@@ -111,6 +111,12 @@ def paint_atlases(model, source, palette, output, rear_reference=None, additiona
             if role == "hair":
                 fallback = np.clip(fallback+[4,9,9],0,255)
                 weight = np.clip(weight*1.16,0,1)
+        if model.anime_head and role == "hair" and obj.name.startswith(
+            ("Center bangs","Outer bang","Layered bang","Pointed front lock","Side hair","Temple strand")
+        ):
+            # Overlapping locks receive less of the same projected highlight.
+            # Preserve texture contrast mainly where the surface faces forward.
+            weight *= .85
         baked=fallback+(paint[:,:,:3]-fallback)*weight[:,:,None]
         if views and role in ("shirt","shorts"):
             add_view_color(baked,role,xyz,normal,source,model.guide_width,model.guide_height,views)

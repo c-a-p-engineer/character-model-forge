@@ -274,6 +274,7 @@ try {
     ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["side-right",{azimuth:270}],["rear-quarter",{azimuth:135}],["back",{azimuth:180}],
     ["face-open",{face:true}],["face-quarter",{face:true,azimuth:45}],
     ["face-profile",{face:true,azimuth:80}],["blink-quarter",{face:true,azimuth:45,blink:1}],
+    ["blink-talk",{face:true,azimuth:45,blink:1,viseme:"aa"}],
     ["hair-rear",{face:true,azimuth:180}],["hair-rear-quarter",{face:true,azimuth:135}],["wire",{face:true,azimuth:35,wire:true}],["blink",{face:true,blink:1}],
     ...(manifest.finger_bones?.length ? [["open-hand",{azimuth:-56,focus:"rightHand"}]] : []),
     ...visemes.map(viseme => [`viseme-${viseme}`,{face:true,viseme}]), ...probes.map(([id,,pose]) => [id,pose]),
