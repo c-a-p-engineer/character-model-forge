@@ -143,7 +143,9 @@ The [rear strand comparison](references/rear-hair-handoff.md) tested three shell
 
 ### Modular Avatar Generation
 
-[Milestone 1](references/modular-avatar-m1.md) compared D3, a minimally edited CC0 VRoid base and a licensed bob swap. Face and hair use human-authored topology. Outfit fidelity, scalp junctions and Spring Bone migration remain open. Await review before automating selection or expanding the library.
+[Milestone 1](references/modular-avatar-m1.md) compared D3, a minimally edited CC0 VRoid base and a licensed bob swap. Face and hair use human-authored topology. Outfit fidelity, scalp junctions and Spring Bone migration remain open.
+
+[Milestone 2](references/modular-avatar-m2.md) ranked two license-checked hairstyles and built VRM 1.0 from four-head multi-view art and six-head front-only art. The shared wardrobe and silhouette-based appearance estimates remain provisional. Fit rights-cleared garment categories individually before extending the catalog.
 
 ### Hybrid VRM quality checkpoint
 

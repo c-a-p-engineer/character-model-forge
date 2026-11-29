@@ -152,6 +152,8 @@ def tint_materials(meshes, config):
         if not is_iris and not is_hair(mat):
             continue
         tint = config["iris_tint_linear" if is_iris else "hair_tint_linear"]
+        if tint is None:
+            continue
         mtoon = mat.vrm_addon_extension.mtoon1
         inputs = (mtoon.pbr_metallic_roughness.base_color_texture.index,
                   mtoon.extensions.vrmc_materials_mtoon.shade_multiply_texture.index)
@@ -215,14 +217,44 @@ def configure_vrm1(rig, mapping, substitute):
     return vrm
 
 
+def normalize_mtoon_fallback(path):
+    """Remove the conflicting legacy Unlit flag where MToon is present."""
+    raw = path.read_bytes()
+    length = struct.unpack_from("<I",raw,12)[0]
+    gltf = json.loads(raw[20:20+length])
+    unlit = "KHR_materials_unlit"
+    cleaned = 0
+    for material in gltf["materials"]:
+        extensions = material.get("extensions", {})
+        if "VRMC_materials_mtoon" in extensions and unlit in extensions:
+            extensions.pop(unlit)
+            cleaned += 1
+    if not cleaned:
+        return 0
+    used = gltf.get("extensionsUsed", [])
+    if unlit in used and all(unlit not in m.get("extensions", {}) for m in gltf["materials"]):
+        used.remove(unlit)
+        if unlit in gltf.get("extensionsRequired", []):
+            gltf["extensionsRequired"].remove(unlit)
+    json_chunk = json.dumps(gltf,separators=(",",":"),ensure_ascii=False).encode()
+    json_chunk += b" " * (-len(json_chunk)%4)
+    tail = raw[20+length:]
+    path.write_bytes(struct.pack("<4sIII4s",b"glTF",2,20+len(json_chunk)+len(tail),len(json_chunk),b"JSON")
+                     + json_chunk + tail)
+    return cleaned
+
+
 def main():
     started = perf_counter()
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("addon", "sources", "configuration", "output"):
         parser.add_argument(field, type=Path)
-    parser.add_argument("--candidate", choices=("B", "C"), required=True)
+    parser.add_argument("--candidate", choices=("B", "C"))
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     config = json.loads(args.configuration.read_text())
+    candidate = args.candidate or config.get("build_mode")
+    if candidate not in ("B", "C"):
+        parser.error("Provide a build_mode in the selection or choose --candidate B/C")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sys.path.insert(0, str(args.addon.resolve()))
     addon = addon_utils.enable("VRM_Addon_for_Blender-release", default_set=True)
@@ -232,12 +264,12 @@ def main():
     mapping = human_bones(rig)
     ratio = None
     reference_crown = max((obj.matrix_world @ v.co).z for obj in meshes for v in obj.data.vertices)
-    if args.candidate == "C":
+    if candidate == "C":
         donor = load_asset(args.sources, config["hair_part"])
         meshes, ratio = swap_hair(rig, meshes, *donor)
     dims = fit_proportions(rig, meshes, mapping, config, reference_crown)
     textures = tint_materials(meshes, config)
-    configure_vrm1(rig, mapping, args.candidate == "C")
+    configure_vrm1(rig, mapping, candidate == "C")
     target = args.output.resolve()
     target.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
@@ -249,10 +281,11 @@ def main():
                                       armature_object_name=rig.name, export_only_selections=True)
     if result != {"FINISHED"} or not out.exists():
         raise RuntimeError(f"VRM 1.0 export failed: {result}")
+    removed_unlit = normalize_mtoon_fallback(out) if config.get("normalize_mtoon") else 0
     (target / "stylized-export.json").write_text(json.dumps({"reference_only": True, "modular_review": True}))
     (target / "build-report.json").write_text(json.dumps({
-        "candidate": args.candidate, "seconds": round(perf_counter()-started, 3), "bytes": out.stat().st_size,
-        "proportions": dims, "hair_anchor_scale": ratio, "recolored_textures": textures,
+        "candidate": candidate, "seconds": round(perf_counter()-started, 3), "bytes": out.stat().st_size,
+        "proportions": dims, "hair_anchor_scale": ratio, "recolored_textures": textures, "removed_conflicting_unlit": removed_unlit,
     }, indent=2) + "\n")
 
 

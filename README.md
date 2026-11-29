@@ -28,6 +28,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 | Paper VRM | Guided continuous meshes for 2-, 4- and 6-head proportions, plus a narrated four-head expression and speech review. [Joint suite and replay](references/paper-joints.md) · [Four-head speech review](references/paper-vrm.md). |
 | Hybrid VRM | Guided, articulated volume behind the original front art. Tested on four distinct inputs. [Algorithm, comparison and replay](references/hybrid-vrm.md). |
 | Stylized 3D VRM | Four-head volumetric prototype with a humanoid rig and blink. [Results and replay](references/stylized-vrm.md) · [Anime quality benchmark](references/anime-3d-modeling.md) · [External head study](references/external-head-study.md). |
+| Modular Avatar Generation | Selects a licensed VRoid hair option from transparent art and exports a proportion- and color-adjusted VRM 1.0. [Selection and replay](references/modular-avatar-m2.md). |
 
 Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.
 
