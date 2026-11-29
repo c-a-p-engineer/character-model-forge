@@ -1,0 +1,11 @@
+# Python 3.12 on Linux x86-64. Install torch==2.7.1+cpu from the PyTorch CPU index first.
+numpy==2.3.5
+scipy==1.17.0
+Pillow==13.0.0
+omegaconf==2.3.0
+einops==0.8.1
+transformers==4.48.3
+huggingface-hub==0.29.3
+trimesh==4.6.8
+scikit-image==0.25.2
+imageio==2.37.0
