@@ -141,6 +141,10 @@ The [hair-only study](references/multiview-hair.md) uses the supplied side and r
 
 The [rear strand comparison](references/rear-hair-handoff.md) tested three shell-mounted ribbons and a sculpted hem. D3 remains the reference after visible attachment seams and insufficient separation of rear locks. Continue with a shared-boundary or partitioned-surface prototype before optimizing mesh counts.
 
+### Modular Avatar Generation
+
+[Milestone 1](references/modular-avatar-m1.md) compared D3, a minimally edited CC0 VRoid base and a licensed bob swap. Face and hair use human-authored topology. Outfit fidelity, scalp junctions and Spring Bone migration remain open. Await review before automating selection or expanding the library.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

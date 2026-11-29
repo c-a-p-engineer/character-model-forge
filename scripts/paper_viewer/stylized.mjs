@@ -34,6 +34,59 @@ try {
     const center=box.getCenter(new THREE.Vector3());
     vrm.scene.scale.multiplyScalar(scaling);
     vrm.scene.position.sub(new THREE.Vector3(center.x,box.min.y,center.z).multiplyScalar(scaling));
+    if (manifest.modular_review) {
+      const neutral = {};
+      const armAngle = Math.PI * .35;
+      scene.updateMatrixWorld(true);
+      for (const [side,sign] of [["left",1],["right",-1]]) {
+        const name=side+"UpperArm";
+        const arm=vrm.humanoid.getNormalizedBoneNode(name);
+        const elbow=vrm.humanoid.getNormalizedBoneNode(side+"LowerArm");
+        const direction=elbow.getWorldPosition(new THREE.Vector3()).sub(arm.getWorldPosition(new THREE.Vector3()));
+        const desired=Math.atan2(-Math.sin(armAngle),sign*Math.cos(armAngle));
+        const delta=desired-Math.atan2(direction.y,direction.x);
+        neutral[name]=Math.atan2(Math.sin(delta),Math.cos(delta));
+      }
+      const materials=new Set();
+      vrm.scene.traverse(obj => { if (obj.isMesh) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(mat=>materials.add(mat)); });
+      const controls=["leftUpperArm","rightUpperArm","leftLowerArm","rightLowerArm","leftUpperLeg","leftLowerLeg","head"];
+      const expressions=["blink","aa","happy"];
+      function pose(state) {
+        for (const name of controls) {
+          const bone=vrm.humanoid.getNormalizedBoneNode(name);
+          if (!bone) throw new Error("Missing modular control "+name);
+          const rotation=state.angles?.[name] ?? [0,0,0];
+          bone.rotation.set(rotation[0],rotation[1],rotation[2]+(neutral[name] ?? 0),"ZYX");
+        }
+        for (const name of expressions) vrm.expressionManager.setValue(name,state[name] ?? 0);
+        vrm.update(0);
+        scene.updateMatrixWorld(true);
+      }
+      window.stylizedFrame = (state={}) => {
+        pose(state);
+        for (const material of materials) material.wireframe=Boolean(state.wire);
+        const angle=((state.azimuth ?? 0)%360)*Math.PI/180;
+        const y=state.face ? 1.31 : .81;
+        camera.zoom=state.face ? 2.3 : 1;
+        camera.updateProjectionMatrix();
+        camera.position.set(3*Math.sin(angle),y+.035,3*Math.cos(angle));
+        camera.lookAt(0,y,0);
+        renderer.render(scene,camera);
+        return renderer.domElement.toDataURL("image/png").split(",")[1];
+      };
+      window.stylizedPoses=Object.fromEntries([
+        ["front",{}],["quarter",{azimuth:45}],["side",{azimuth:90}],["back",{azimuth:180}],
+        ["face",{face:true}],["face-quarter",{face:true,azimuth:45}],["wire",{face:true,wire:true}],
+        ["blink",{face:true,blink:1}],["mouth",{face:true,aa:1}],
+        ["pose",{azimuth:25,angles:{rightUpperArm:[0,0,.72],rightLowerArm:[-.52,0,.5],leftUpperLeg:[.33,0,0],leftLowerLeg:[-.4,0,0]}}],
+      ]);
+      const draw=window.stylizedFrame;
+      const neutralFace=draw({face:true});
+      const probes={blink:neutralFace!==draw({face:true,blink:1}),mouth:neutralFace!==draw({face:true,aa:1}),
+        pose:draw({azimuth:25})!==draw(window.stylizedPoses.pose),returned:draw()===draw({azimuth:360})};
+      if (Object.values(probes).includes(false)) throw new Error("Modular comparison probe failed: "+JSON.stringify(probes));
+      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,probes};
+    } else {
     window.stylizedFrame = state => {
       const angle=(state.azimuth ?? 0)*Math.PI/180;
       camera.zoom=state.face ? 2.55 : 1;
@@ -48,6 +101,7 @@ try {
       ["side",{azimuth:90}],["rear-quarter",{azimuth:135}],["back",{azimuth:180}],
       ["face-open",{face:true}],["face-quarter",{face:true,azimuth:45}]]);
     window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name};
+    }
   } else {
   const meshes = new Map();
   vrm.scene.traverse(mesh => {

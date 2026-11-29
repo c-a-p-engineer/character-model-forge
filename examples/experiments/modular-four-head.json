@@ -1,0 +1,18 @@
+{
+  "reference": "blonde-red-eyes-4heads",
+  "target_height_m": 1.60,
+  "head_fraction": 0.34,
+  "head_width_scale": 1.50,
+  "hair_tint_linear": [0.95, 0.66, 0.32],
+  "iris_tint_linear": [0.79, 0.07, 0.10],
+  "base": {
+    "file": "Vivi.vrm",
+    "sha256": "eaf902e041a7a810f1423599ae75682f61184ab6ef0206da9a8ed9caa8ec3a9d",
+    "title": "Vivi"
+  },
+  "hair_part": {
+    "file": "Darkness_Shibu.vrm",
+    "sha256": "0b50573d2d054d98c0a6fc5a5ce872e1b2c8bff8718476ff72a9a68c48674fd8",
+    "title": "Darkness Shibu"
+  }
+}

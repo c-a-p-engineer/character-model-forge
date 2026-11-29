@@ -14,6 +14,7 @@ const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
 const stylized = process.argv.includes("--stylized");
 const speechOnly = process.argv.includes("--speech-only");
+const modularStudy = process.argv.includes("--modular-study");
 const hairStudy = process.argv.includes("--hair-study");
 const stills = process.argv.includes("--stills");
 const bodyStudy = process.argv.includes("--body-study");
@@ -73,6 +74,21 @@ async function renderStylized(status) {
   async function render(path, state) {
     const data = await evaluate(`window.stylizedFrame(${JSON.stringify(state)})`);
     await writeFile(path, Buffer.from(data, "base64"));
+  }
+  if (modularStudy) {
+    for (const [id,state] of Object.entries(poses)) await render(join(out,`${id}.png`),state);
+    let frames=0;
+    if (!stills) for (;frames<48;frames++) {
+      const t=frames/48;
+      const pulse=Math.sin(Math.PI*(frames-32)/16)**2;
+      const state=t<2/3 ? {azimuth:frames*360/32} : {azimuth:25,
+        blink:Math.max(0,Math.sin((frames-32)*.9))**12,aa:pulse,
+        angles:{rightUpperArm:[0,0,.72*pulse],rightLowerArm:[-.52*pulse,0,.5*pulse],
+          leftUpperLeg:[.33*pulse,0,0],leftLowerLeg:[-.4*pulse,0,0],head:[0,.2*pulse,0]}};
+      await render(join(out,`frame-${String(frames).padStart(3,"0")}.png`),state);
+    }
+    await writeFile(join(out,"modular-viewer.json"),JSON.stringify({...status,frames},null,2)+"\n");
+    return;
   }
   if (hairStudy) {
     const views = Object.fromEntries([0,45,90,135,180].map(angle =>
