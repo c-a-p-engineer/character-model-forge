@@ -32,3 +32,5 @@ For a modular avatar milestone, check per-asset licensing and pin hashes before 
 For image-driven part selection, retain source hashes and separate the observed front metrics, supporting-view agreement, and approximate catalog descriptors. Prune candidates for asset-level license and rig compatibility before ranking. Keep a licensed native fallback and report unresolved garment slots explicitly. [Selection checkpoint](references/modular-avatar-m2.md)
 
 For a social demo of a completed VRM, use the [vertical SNS replay](references/sns-vrm-demo.md). Preserve the source VRM, use the shared rig and camera path, and keep narration and visemes on one frame clock. Verify decoded streams and frame margins before delivery.
+
+For an anime/NPR benchmark, keep the source VRM and rig fixed and render a licensed reference in the same renderer. Compare a texture-preserving Unlit control, Clay, a standard MToon change, and a geometry reference before increasing detail. Track lighting and tone mapping separately from the export. Publish the result for review on design, anime appearance, and technical axes. [Benchmark and replay](references/npr-benchmark.md)

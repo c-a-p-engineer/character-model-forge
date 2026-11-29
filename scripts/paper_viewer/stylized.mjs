@@ -1,7 +1,7 @@
 /** Render and exercise the volumetric VRM with independent three-vrm controls. */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { VRMLoaderPlugin } from "@pixiv/three-vrm";
+import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
 window.paperStatus = { ready: false };
 try {
@@ -26,6 +26,7 @@ try {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = .9;
 
+  if (manifest.npr_review && vrm.meta.metaVersion==="0") VRMUtils.rotateVRM0(vrm);
   if (manifest.reference_only) {
     const box = new THREE.Box3().setFromObject(vrm.scene);
     const extent=box.getSize(new THREE.Vector3());
@@ -34,7 +35,64 @@ try {
     const center=box.getCenter(new THREE.Vector3());
     vrm.scene.scale.multiplyScalar(scaling);
     vrm.scene.position.sub(new THREE.Vector3(center.x,box.min.y,center.z).multiplyScalar(scaling));
-    if (manifest.modular_review) {
+    if (manifest.npr_review) {
+      vrm.update(0);
+      scene.updateMatrixWorld(true);
+      const head = vrm.humanoid.getNormalizedBoneNode("head").getWorldPosition(new THREE.Vector3());
+      const neck = vrm.humanoid.getNormalizedBoneNode("neck")?.getWorldPosition(new THREE.Vector3()) ?? head.clone().add(new THREE.Vector3(0,-.07,0));
+      const framing = {headHeight:1.60-neck.y, headCenter:(1.6+neck.y)/2};
+      const materials=new Map(), unlit=new Map(), clays=new Map();
+      vrm.scene.traverse(o=>{ if (o.isMesh) materials.set(o,o.material); });
+      const clay = mat=>{
+        if (!clays.has(mat)) {
+          const neutral=new THREE.MeshStandardMaterial({
+            map:mat.map,roughness:.9,side:mat.side,transparent:mat.transparent,
+            alphaTest:mat.alphaTest,depthWrite:mat.depthWrite,
+          });
+          neutral.onBeforeCompile=program=>{
+            program.fragmentShader=program.fragmentShader.replace("#include <map_fragment>",
+              "#include <map_fragment>\n diffuseColor.rgb = vec3(0.36,0.39,0.46);");
+          };
+          clays.set(mat,neutral);
+        }
+        return clays.get(mat);
+      };
+      const basic = mat=>{
+        if (!unlit.has(mat)) unlit.set(mat,new THREE.MeshBasicMaterial({
+          map:mat.map, color:mat.color, side:mat.side, transparent:mat.transparent,
+          alphaTest:mat.alphaTest, depthWrite:mat.depthWrite,
+        }));
+        return unlit.get(mat);
+      };
+      const hemisphere=scene.children.find(o=>o.isHemisphereLight);
+      window.stylizedFrame=state=>{
+        const angle=(state.azimuth ?? 0)*Math.PI/180;
+        const close=state.face;
+        const y=close ? framing.headCenter : .81;
+        camera.zoom=close ? 1.52/Math.max(.18,framing.headHeight) : 1;
+        camera.updateProjectionMatrix();
+        camera.position.set(3*Math.sin(angle),y+.035,3*Math.cos(angle));
+        camera.lookAt(0,y,0);
+        renderer.toneMapping=state.neutral ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+        light.color.set(state.neutral ? 0xffffff : 0xfff4e1);
+        rim.intensity=state.neutral ? .55 : 1.25;
+        hemisphere.color.set(state.neutral ? 0xffffff : 0xfff6ee);
+        for (const [obj,original] of materials) {
+          const map=m=>state.mode==="unlit" ? basic(m) : state.mode==="clay" ? clay(m) : m;
+          obj.material=Array.isArray(original) ? original.map(map) : map(original);
+          for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) mat.wireframe=state.mode==="wire";
+        }
+        renderer.render(scene,camera);
+        return renderer.domElement.toDataURL("image/png").split(",")[1];
+      };
+      window.stylizedPoses={
+        head:{face:true},quarter:{face:true,azimuth:45},profile:{face:true,azimuth:90},
+        full:{},side:{azimuth:90},rear:{azimuth:180},
+        clay:{face:true,azimuth:45,mode:"clay"},unlit:{face:true,azimuth:45,mode:"unlit"},
+        wire:{face:true,azimuth:45,mode:"wire"},neutral:{face:true,azimuth:45,neutral:true},
+      };
+      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,framing};
+    } else if (manifest.modular_review) {
       const neutral = {};
       const armAngle = Math.PI * .35;
       scene.updateMatrixWorld(true);

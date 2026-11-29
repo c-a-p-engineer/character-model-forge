@@ -151,6 +151,8 @@ The [rear strand comparison](references/rear-hair-handoff.md) tested three shell
 
 The [four-head anime head pass](references/four-head-anime-head.md) integrates nose and chin relief into the face, narrows the front lock sections and returns the rear hair hem inward. Compare the side profile and movement to the reference-fit checkpoint before making further changes to the silhouette.
 
+The [NPR material benchmark](references/npr-benchmark.md) compares the unchanged four-head avatar with Vivi, a pixiv VRM 1.0 sample and two SD Unity FBXs. Keep the F material profile as a review candidate. If the remaining broad hair surfaces are unacceptable after review, prioritize the hair topology rather than renderer complexity.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.
