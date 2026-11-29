@@ -147,6 +147,8 @@ The [rear strand comparison](references/rear-hair-handoff.md) tested three shell
 
 [Milestone 2](references/modular-avatar-m2.md) ranked two license-checked hairstyles and built VRM 1.0 from four-head multi-view art and six-head front-only art. The shared wardrobe and silhouette-based appearance estimates remain provisional. Fit rights-cleared garment categories individually before extending the catalog.
 
+[Four-head reference fit](references/four-head-reference-fit.md) preserves D3 face and rig while applying registered garment colors, folds and edging from the reference. The procedural checkpoint can serve the current four-head design while suitable modular garment assets are evaluated.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

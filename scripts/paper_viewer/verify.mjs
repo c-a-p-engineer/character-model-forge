@@ -82,7 +82,7 @@ async function renderStylized(status) {
       const t=frames/48;
       const pulse=Math.sin(Math.PI*(frames-32)/16)**2;
       const state=t<2/3 ? {azimuth:frames*360/32} : {azimuth:25,
-        blink:Math.max(0,Math.sin((frames-32)*.9))**12,aa:pulse,
+        blink:Math.max(0,Math.sin((frames-32)*.9))**12,aa:pulse,viseme:pulse>.24 ? "aa" : undefined,
         angles:{rightUpperArm:[0,0,.72*pulse],rightLowerArm:[-.52*pulse,0,.5*pulse],
           leftUpperLeg:[.33*pulse,0,0],leftLowerLeg:[-.4*pulse,0,0],head:[0,.2*pulse,0]}};
       await render(join(out,`frame-${String(frames).padStart(3,"0")}.png`),state);

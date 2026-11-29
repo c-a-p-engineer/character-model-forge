@@ -3,6 +3,8 @@ import json
 from math import cos, sin
 import struct
 
+from stylized_reference_finish import finish_mtoon
+
 
 # Multipliers affect the control-span sampling, while preserving the control curves.
 DENSITIES = {
@@ -29,7 +31,7 @@ def lock_section(angle, width, depth):
     return width*lateral,depth*.57*height
 
 
-def material_style(source, destination, style):
+def material_style(source, destination, style, *, reference_finish=False):
     """Use only standard glTF/VRM material extensions on the Blender GLB."""
     if style == "pbr":
         source.replace(destination)
@@ -56,7 +58,7 @@ def material_style(source, destination, style):
             continue
         base=properties.get("baseColorFactor",[1,1,1,1])[:3]
         textured="baseColorTexture" in properties
-        is_skin=name=="skin"
+        is_skin=name.startswith("skin")
         is_hair=any(label in name.lower() for label in ("hair","gold","bang"))
         outline=.00085 if is_hair else .00052 if name.startswith(("Atlas shirt","Atlas shorts","shoe")) else 0.
         mtoon={
@@ -71,6 +73,8 @@ def material_style(source, destination, style):
         if outline:
             mtoon.update(outlineWidthFactor=outline,outlineColorFactor=[.20,.105,.085],
                          outlineLightingMixFactor=.40)
+        if reference_finish:
+            finish_mtoon(material,mtoon,properties,name,is_hair)
         extensions["VRMC_materials_mtoon"]=mtoon
         add("VRMC_materials_mtoon")
     if "KHR_materials_specular" in used and not any("KHR_materials_specular" in m.get("extensions",{})

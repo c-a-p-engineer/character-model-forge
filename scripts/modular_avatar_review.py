@@ -17,12 +17,13 @@ def image(path):
 def video(candidates, destination):
     # The 12 fps viewer source is identical for all three candidates.
     # Letterbox and label via PIL so alpha is composited deterministically.
+    width = 540*len(candidates)
     args = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgb24",
-            "-video_size", "1620x750", "-framerate", "12", "-i", "-", "-vf", "fps=30",
+            "-video_size", f"{width}x750", "-framerate", "12", "-i", "-", "-vf", "fps=30",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(destination)]
     with subprocess.Popen(args, stdin=subprocess.PIPE) as process:
         for i in range(48):
-            canvas = Image.new("RGB", (1620, 750), "#dde3ee")
+            canvas = Image.new("RGB", (width, 750), "#dde3ee")
             draw = ImageDraw.Draw(canvas)
             for j, (name, folder) in enumerate(candidates.items()):
                 tile = background(image(folder / f"frame-{i:03d}.png"))

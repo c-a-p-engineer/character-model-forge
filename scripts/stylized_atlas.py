@@ -26,12 +26,52 @@ def bake_grid(positions, normals, width, height):
     return sample(positions),sample(normals)
 
 
-def paint_atlases(model, source, palette, output, rear_reference=None):
+def view_texels(additional_views):
+    """Precompute color and garment support for each registered view."""
+    result = []
+    for name,path,entry,alignment in additional_views:
+        with Image.open(path) as original:
+            full = original.convert("RGBA")
+        factor = min(1.,768/full.width)
+        rect = full.resize((round(full.width*factor),round(full.height*factor)),Image.Resampling.LANCZOS)
+        masks = {role:np.asarray(mask)/255. for role,mask in projection_masks(rect).items()}
+        rgb = np.asarray(rect.filter(ImageFilter.GaussianBlur(.8)),dtype=float)
+        result.append((name,entry,alignment,factor,rgb,masks))
+    return result
+
+
+def add_view_color(baked, role, xyz, normals, source, guide_width, guide_height, views):
+    """Blend only opaque, color-supported textile texels visible from the view."""
+    for name,entry,alignment,resize,rgb,masks in views:
+        height,width = rgb.shape[:2]
+        scale = alignment["vertical_scale"]
+        offset = alignment["vertical_translation_px"]
+        if name == "rear":
+            x = (1. - xyz[:,:,0]/guide_width) * width
+            facing = normals[:,:,1]
+        else:
+            right = entry["facing"] == "right"
+            direction = 1. if right else -1.
+            x = resize*(entry["depth_axis_x"] + direction*xyz[:,:,2]*source.height/guide_height/scale)
+            facing = normals[:,:,0] * -direction
+        y = resize * (xyz[:,:,1]*source.height/guide_height-offset)/scale
+        col = np.clip(np.rint(x).astype(int),0,width-1)
+        row = np.clip(np.rint(y).astype(int),0,height-1)
+        observed = rgb[row,col]
+        alpha = np.clip((observed[:,:,3]-196)/54,0,1)
+        angular = np.clip((facing-.28)/.63,0,1)
+        support = masks[role][row,col]
+        blend = .82*angular*alpha*support*((x>=0)&(x<width)&(y>=0)&(y<height))
+        baked += (observed[:,:,:3]-baked)*blend[:,:,None]
+
+
+def paint_atlases(model, source, palette, output, rear_reference=None, additional_views=()):
     rear_pixels = None
     if rear_reference:
         rear_path, rear_registration = rear_reference
         with Image.open(rear_path) as rear_image:
             rear_pixels = np.asarray(rear_image.convert("RGBA"), dtype=float)
+    views = view_texels(additional_views)
     swatch_dir=output/"atlases"
     swatch_dir.mkdir(exist_ok=True)
     image=source.resize((768,1152),Image.Resampling.LANCZOS)
@@ -64,7 +104,16 @@ def paint_atlases(model, source, palette, output, rear_reference=None):
         if role=="hair":
             weight*=.77
         fallback=np.array([int(palette[name][i:i+2],16) for i in (0,2,4)])
+        if model.reference_finish:
+            if role == "shirt":
+                fallback = np.clip(fallback+[5,5,5],0,255)
+                weight = np.clip(weight*1.14,0,1)
+            if role == "hair":
+                fallback = np.clip(fallback+[4,9,9],0,255)
+                weight = np.clip(weight*1.16,0,1)
         baked=fallback+(paint[:,:,:3]-fallback)*weight[:,:,None]
+        if views and role in ("shirt","shorts"):
+            add_view_color(baked,role,xyz,normal,source,model.guide_width,model.guide_height,views)
         if getattr(model, "hair_guides", ()) and obj.name.startswith(("Side hair","Side strand","Temple strand")):
             # Use the inward face of the existing locks as the lining.
             inward = normal[:,:,0] * -np.sign(xyz[:,:,0] - model.guide_width / 2)

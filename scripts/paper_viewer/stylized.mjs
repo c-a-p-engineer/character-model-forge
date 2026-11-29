@@ -75,7 +75,7 @@ try {
         return renderer.domElement.toDataURL("image/png").split(",")[1];
       };
       window.stylizedPoses=Object.fromEntries([
-        ["front",{}],["quarter",{azimuth:45}],["side",{azimuth:90}],["back",{azimuth:180}],
+        ["front",{}],["quarter",{azimuth:45}],["side",{azimuth:90}],["side-right",{azimuth:270}],["back",{azimuth:180}],
         ["face",{face:true}],["face-quarter",{face:true,azimuth:45}],["wire",{face:true,wire:true}],
         ["blink",{face:true,blink:1}],["mouth",{face:true,aa:1}],
         ["pose",{azimuth:25,angles:{rightUpperArm:[0,0,.72],rightLowerArm:[-.52,0,.5],leftUpperLeg:[.33,0,0],leftLowerLeg:[-.4,0,0]}}],
@@ -271,7 +271,7 @@ try {
   if (draw() !== draw({azimuth:360})) throw new Error("Turn does not return to the front");
   window.stylizedFrame = draw;
   window.stylizedPoses = Object.fromEntries([
-    ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["rear-quarter",{azimuth:135}],["back",{azimuth:180}],
+    ["front",{}],["three-quarter",{azimuth:45}],["side",{azimuth:90}],["side-right",{azimuth:270}],["rear-quarter",{azimuth:135}],["back",{azimuth:180}],
     ["face-open",{face:true}],["face-quarter",{face:true,azimuth:45}],
     ["face-profile",{face:true,azimuth:80}],["blink-quarter",{face:true,azimuth:45,blink:1}],
     ["hair-rear",{face:true,azimuth:180}],["hair-rear-quarter",{face:true,azimuth:135}],["wire",{face:true,azimuth:35,wire:true}],["blink",{face:true,blink:1}],

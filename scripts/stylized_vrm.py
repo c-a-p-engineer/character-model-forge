@@ -19,6 +19,7 @@ from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
 from stylized_surface import DENSITIES, counts, lock_section, material_style
 from stylized_face_flow import orbital_depth, orbital_guides, orbital_rows, rear_hair_offset
+from stylized_reference_finish import fit_shirt_rows
 from stylized_hair_ribbons import hem_offset, ribbon_rows
 from stylized_views import fit_rear_width, fit_rear_hair, fit_visible_cheeks, load_views
 
@@ -242,7 +243,12 @@ class Model:
                 depth=d+rd*frontal+orbital_depth(x,y,frontal,self.eyes)
                 row.append((x,y,depth))
             rings.append(row)
-        return self.rings("Head",rings,"skin",lambda p: weights("head"),len(angles))
+        head = self.rings("Head",rings,"skin",lambda p: weights("head"),len(angles))
+        if self.reference_finish:
+            skin = head.data.materials[0].copy()
+            skin.name = "skin — Face shell"
+            head.data.materials[0] = skin
+        return head
 
     def flowed_cap(self, controls, influence, posterior_width=None):
         _,steps=counts(88,11,self.budget,"body")
@@ -427,7 +433,7 @@ def build_head(model, source, annotation, output, views, alignment):
                "gold",tuft_skin,44,steps=8)
 
 
-def build_body(model):
+def build_body(model, source):
     def body_skin(point):
         y = point[1]
         lower = smooth(348,390,y)
@@ -436,6 +442,9 @@ def build_body(model):
     shirt = [(216,239,0,18,18),(216,248,-2,44,29),(216,263,-2,54,35),
         (216,297,-2,45,35),(216,329,-4,45,33),(216,361,-2,57,37),(216,382,0,64,41),
         (216,392,0,64,42),(216,395,0,61,41)]
+    shirt_fit = []
+    if model.reference_finish:
+        shirt, shirt_fit = fit_shirt_rows(shirt,source,(model.guide_width,model.guide_height))
     model.lathe("T-shirt torso",shirt,"shirt",body_skin,80,steps=9)
     ring_samples = list(interpolate(shirt))
     for name,color,points in (
@@ -493,9 +502,16 @@ def build_body(model):
         model.lathe("Shorts "+side,[(hip.x,389,0,25,28),(hip.x,402,0,30,33),
             (hip.x+sign*3,428,1,31,31),(hip.x+sign*3,437,2,28,26)],"shorts",
             transition(Vector((hip.x,403,0)),Vector((0,1,0)),24,"hips",side+"UpperLeg"))
-        model.lathe("Shorts hem "+side,[(hip.x+sign*3,433,2,30.4,30.5),
-            (hip.x+sign*3,437,2,29.1,27.7),(hip.x+sign*3,439,2,28.3,26.5)],
-            "trim",lambda p: weights(side+"UpperLeg"))
+        hems = [(hip.x+sign*3,433,2,30.4,30.5),
+                (hip.x+sign*3,437,2,29.1,27.7),(hip.x+sign*3,439,2,28.3,26.5)]
+        if model.reference_finish:
+            # Keep the pale binding just outside the dark shorts and run its
+            # upper edge with the same skin transition as the garment.
+            hems = [(hip.x+sign*3,433,2,31.7,31.7),
+                    (hip.x+sign*3,437.5,2,30.4,29.8),(hip.x+sign*3,441,2,28.7,27.1)]
+        hem_skin = (transition(Vector((hip.x,403,0)),Vector((0,1,0)),24,"hips",side+"UpperLeg")
+                    if model.reference_finish else lambda p: weights(side+"UpperLeg"))
+        model.lathe("Shorts hem "+side,hems,"trim",hem_skin)
         leg_skin = transition(knee,(ankle-hip).normalized(),22,side+"UpperLeg",side+"LowerLeg")
         ankle_skin = with_distal(leg_skin,ankle,(ankle-knee).normalized(),10,side+"Foot")
         model.tube("Leg "+side,points([(hip.lerp(knee,-.16),25,23),(hip.lerp(knee,.24),24,22),
@@ -513,6 +529,7 @@ def build_body(model):
             (x-15,604,-24,4,2.4),(x,605,-28,4.3,2.3),(x+15,604,-24,4,2.4),
             (x+23,606,-16,3.7,2.4),(x+25,610,-1,3.3,2.1)],"shoe",lambda p: weights(foot),12)
         model.ball("Heel strap hinge "+side,(x+sign*24,610,-1),(5,6,5),"rib",foot)
+    return shirt_fit
 
 
 def inspect_vrm(path):
@@ -562,11 +579,14 @@ def main():
     parser.add_argument("--facial-flow-detail",action="store_true")
     parser.add_argument("--refine-hair",action="store_true")
     parser.add_argument("--rear-hair-pigment",action="store_true")
+    parser.add_argument("--reference-finish",action="store_true")
     parser.add_argument("--hair-guides",type=Path)
     parser.add_argument("--hair-variant",choices=("shell","ribbon"),default="ribbon")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if args.style=="mtoon" and not args.uv_atlas:
         parser.error("MToon requires UV atlases for the illustration colors")
+    if args.reference_finish and (not args.views or args.style != "mtoon"):
+        parser.error("--reference-finish requires --views and --style mtoon")
     renderer = Renderer(args.model.resolve())
     if renderer.rig["id"] != "blonde-red-eyes-4heads":
         raise ValueError("This design preset is indexed to the four-head fixture")
@@ -582,6 +602,7 @@ def main():
     model = Model(renderer,rig,world,args.budget,args.lens_locks)
     model.detailed_flow=args.facial_flow_detail
     model.refine_hair=args.refine_hair
+    model.reference_finish=args.reference_finish
     model.hair_guides=json.loads(args.hair_guides.read_text())["guides"] if args.hair_guides else ()
     model.hair_variant=args.hair_variant
     if model.hair_guides and not (args.facial_flow_detail and args.refine_hair and args.uv_atlas):
@@ -601,7 +622,7 @@ def main():
         model.face_rings=list(interpolate(model.head_profile,steps=8))
     views,alignment=load_views(args.views) if args.views else ({},{})
     build_head(model,source,annotation,path,views,alignment)
-    build_body(model)
+    shirt_fit = build_body(model,source)
     if args.uv_atlas:
         from stylized_atlas import paint_atlases
         rear_reference = None
@@ -609,7 +630,13 @@ def main():
             if not model.refine_hair or "rear" not in views:
                 parser.error("--rear-hair-pigment requires --refine-hair and a rear view")
             rear_reference = (args.views.parent / views["rear"][0]["image"], alignment["rear"])
-        painted=paint_atlases(model,source,PALETTE,path,rear_reference)
+        paint_views = []
+        if model.reference_finish:
+            for name in ("side","rear"):
+                if name in views:
+                    entry = views[name][0]
+                    paint_views.append((name,args.views.parent/entry["image"],entry,alignment[name]))
+        painted=paint_atlases(model,source,PALETTE,path,rear_reference,paint_views)
     else:
         painted=paint_volumes(model,source,linear)
     joints = {bone.name: [bone.head_local.x,bone.head_local.z,-bone.head_local.y]
@@ -623,12 +650,13 @@ def main():
                                       armature_object_name=rig.name,export_only_selections=True)
     if result != {"FINISHED"} or not raw.is_file():
         raise RuntimeError(f"VRM export failed: {result}")
-    material_style(raw,vrm_file,args.style)
+    material_style(raw,vrm_file,args.style,reference_finish=args.reference_finish)
     raw.unlink(missing_ok=True)
     write_json(path/"stylized-export.json",inspect_vrm(vrm_file) | {
         "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
         "source_painted_volumes":painted,"illustrated_eyes":True,
+        "reference_finish":args.reference_finish,"shirt_fit":shirt_fit,
         "reference_alignment":alignment,"visible_face_fit":face_fit,"budget_target":args.budget,"material_style":args.style,"lens_locks":args.lens_locks,"uv_atlas":args.uv_atlas,"facial_flow_detail":args.facial_flow_detail,
     })
 
