@@ -33,6 +33,16 @@ Acceptance: neutral composite matches the reference within documented tolerances
 
 In the verified fixture, hair is part of the head group, and the body rig uses forward kinematics. Independent hair and inverse kinematics remain open.
 
+### Keshin2D backend
+
+- [x] Verify the official viewer and a bundled model on headless CPU WebGL2.
+- [x] Generate a guided waist-up native model, stills, and a deterministic demonstration with local VOICEVOX timing.
+- [ ] Test reuse with another character and the original full-resolution transparent drawing.
+- [ ] Validate occluded-region paint, eye expression sheets and a larger pose range.
+- [ ] Add articulated full-body parts and integrate the recorded timeline with the video studio.
+
+[Reproduction, licenses, and motion review](references/keshin2d.md)
+
 ## v0.3 — Evaluation and iterative refinement
 
 - [ ] Measure aligned silhouette IoU, masked image similarity and region-level differences.

@@ -24,6 +24,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 | Billboard / PNG cutout | Implemented. Static neutral asset tested on the four-head fixture. |
 | Layered PNG paper rig | Implemented and tested for guided 2D forward kinematics. SVG export is planned. |
 | Mesh rig | Live2D-style facial and body deformation |
+| Keshin2D | Guided 2D parts, native deformation, offline speech and CPU Chromium rendering. [Cloud workflow and validation](references/keshin2d.md). |
 | Layered / relief / multi-view sprite | 2.5D depth and limited view changes |
 | Paper VRM | Guided continuous meshes for 2-, 4- and 6-head proportions, plus a narrated four-head expression and speech review. [Joint suite and replay](references/paper-joints.md) · [Four-head speech review](references/paper-vrm.md). |
 | Hybrid VRM | Guided, articulated volume behind the original front art. Tested on four distinct inputs. [Algorithm, comparison and replay](references/hybrid-vrm.md). |
