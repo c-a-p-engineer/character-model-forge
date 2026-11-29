@@ -7,11 +7,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
+import { demoState, fps as snsFps, duration as snsDuration } from "./sns_motion.mjs";
 import { jointCases } from "./joint_motion.mjs";
 import { motionPlan, motionState, vowels } from "./motion.mjs";
 
 const out = resolve(process.argv[2]);
 const quality = process.argv.includes("--joints");
+const sns = process.argv.includes("--sns");
 const stylized = process.argv.includes("--stylized");
 const speechOnly = process.argv.includes("--speech-only");
 const modularStudy = process.argv.includes("--modular-study");
@@ -24,7 +26,7 @@ const profile = await mkdtemp(join(tmpdir(), "forge-paper-chromium-"));
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
   const file = path === "/" ? join(library, "index.html")
-    : ["/viewer.mjs", "/motion.mjs", "/joint_metrics.mjs", "/stylized.mjs"].includes(path) ? join(library, path)
+    : ["/viewer.mjs", "/motion.mjs", "/joint_metrics.mjs", "/stylized.mjs", "/sns.mjs"].includes(path) ? join(library, path)
     : ["/paper-avatar.vrm", "/export.json", "/stylized-avatar.vrm", "/stylized-export.json"].includes(path) ? join(out, path)
     : /^\/node_modules\/[a-zA-Z0-9@_.\/-]+\.js$/.test(path) && path.split("/").every(p => p !== "..")
       ? join(library, path) : null;
@@ -33,7 +35,8 @@ const server = createServer(async (request, response) => {
     const type = path === "/" ? "text/html" : path.endsWith(".vrm")
       ? "application/octet-stream" : "text/javascript";
     let data = await readFile(file);
-    if (path === "/" && stylized) data = data.toString().replace("/viewer.mjs", "/stylized.mjs");
+    if (path === "/" && sns) data = data.toString().replace("/viewer.mjs", "/sns.mjs");
+    else if (path === "/" && stylized) data = data.toString().replace("/viewer.mjs", "/stylized.mjs");
     response.writeHead(200, { "Content-Type": type }).end(data);
   } catch {
     if (!response.headersSent) response.writeHead(404);
@@ -67,6 +70,25 @@ async function evaluate(expression) {
 async function capture(path, angle, tilt = 0, wave = 0, wrist = 0) {
   const base64 = await evaluate(`window.paperFrame(${angle}, ${tilt}, ${wave}, ${wrist})`);
   await writeFile(path, Buffer.from(base64, "base64"));
+}
+
+async function renderSocial(status) {
+  const clips=JSON.parse(await readFile(join(out,"sns-audio.json"),"utf8"));
+  const frames=join(out,"sns-frames");
+  await mkdir(frames,{recursive:true});
+  const seen=new Set();
+  let maxFloorCorrection=0;
+  // The introduction starts on original art, so capture VRM only during the transition onward.
+  for (let i=66;i<snsFps*snsDuration;i++) {
+    const state=demoState(i/snsFps,clips,clips.length===0);
+    for (const [name,value] of Object.entries(state.mouth))
+      if (value>.25 && status.vowels.includes(name)) seen.add(name);
+    const result=await evaluate(`window.snsFrame(${JSON.stringify(state)})`);
+    maxFloorCorrection=Math.max(maxFloorCorrection,Math.abs(result.floor));
+    await writeFile(join(frames,`${String(i).padStart(4,"0")}.jpg`),Buffer.from(result.jpeg,"base64"));
+  }
+  await writeFile(join(out,"sns-viewer.json"),JSON.stringify({...status,fps:snsFps,
+    firstFrame:66,renderedFrames:snsFps*snsDuration-66,activeVisemes:[...seen].sort(),maxFloorCorrection},null,2)+"\n");
 }
 
 async function renderStylized(status) {
@@ -236,6 +258,10 @@ async function verify() {
     await pause(50);
   }
   if (!status?.ready) throw new Error("Timed out while loading VRM");
+  if (sns) {
+    await renderSocial(status);
+    return;
+  }
   if (stylized) {
     await renderStylized(status);
     return;
@@ -339,7 +365,7 @@ async function verify() {
 
 try {
   const timeout = new Promise((_, reject) => {
-    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), voiceDirectory || quality || stylized ? 220000 : 120000);
+    deadline = setTimeout(() => reject(new Error(`Verification timed out: ${stderr.slice(-1500)}`)), sns ? 900000 : voiceDirectory || quality || stylized ? 220000 : 120000);
   });
   await Promise.race([verify(), timeout]);
 } finally {
