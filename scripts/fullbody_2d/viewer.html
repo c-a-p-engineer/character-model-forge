@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Model Forge — 全身2Dビューア</title>
+<style>
+body{margin:0;background:#f7f3f7;color:#352b3c;font:16px system-ui}
+main{display:grid;grid-template-columns:minmax(220px,450px) minmax(200px,360px);gap:24px;padding:24px;margin:auto;max-width:880px}
+canvas{width:100%;height:auto;background:repeating-conic-gradient(#fff 0 25%,#eee 0 50%) 0/22px 22px}
+label{display:grid;grid-template-columns:1fr 145px;gap:10px;margin-block:7px;align-items:center}
+input{width:100%}
+button{padding:6px 12px;margin-block:8px}
+body[data-offline] main{display:block;padding:0;margin:0}
+body[data-offline] canvas,body[data-offline]{background:transparent}
+body[data-offline] aside{display:none}
+@media(max-width:540px){main{grid-template-columns:1fr}}
+</style>
+<main><canvas id="art"></canvas>
+<aside><h1>全身2Dビューア</h1><p id="status" role="status">読み込み中</p>
+<button id="reset" type="button">初期姿勢</button><div id="controls"></div></aside></main>
+<script type="module" src="./viewer.mjs"></script>
+</html>

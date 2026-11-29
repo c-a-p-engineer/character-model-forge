@@ -43,6 +43,15 @@ In the verified fixture, hair is part of the head group, and the body rig uses f
 
 [Reproduction, licenses, and motion review](references/keshin2d.md)
 
+### Source-preserving full-body 2D
+
+- [x] Verify lossless visible-pixel ownership, PNG layering, PSD interchange, and a CPU image2live2d mesh rig on a repository fixture.
+- [x] Render a transparent headless viewport, score the neutral pose separately, and verify a 30-second voiced demo.
+- [ ] Register the requested original file and validate genuine See-through PSDs.
+- [ ] Improve sleeve and hair underpaint, hand controls, and planted-foot motion. Verify a different character design and an independent INP runtime.
+
+[Full-body trial and replay](references/fullbody-2d.md)
+
 ## v0.3 — Evaluation and iterative refinement
 
 - [ ] Measure aligned silhouette IoU, masked image similarity and region-level differences.
