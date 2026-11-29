@@ -1,0 +1,24 @@
+{
+  "body": "Body",
+  "old_wardrobe": ["Tops_01_CLOTH", "Shoes_01_CLOTH"],
+  "body_profile": [[0.0, 0.0, 1.76, 0.92], [0.13, 0.13, 1.60, 0.96],
+                   [0.40, 0.385, 1.18, 1.0], [0.705, 0.660, 1.14, 1.02],
+                   [0.84, 0.823, 1.10, 1.0], [1.01, 1.01, 1.0, 1.0]],
+  "covered_torso": [0.580, 1.004, 0.116],
+  "skin_sample_z": [0.435, 0.515],
+  "leg_uv_below": 0.562,
+  "sleeve_height_scale": 0.85,
+  "shirt_hem_drop": 0.018,
+  "parts": {
+    "shirt": "T-shirt torso|Sleeve (left|right)|Collar band|.*fabric fold|Hem crease",
+    "shorts": "Shorts( hem)? (left|right)|Waistband",
+    "shoes": "(Shoe (upper|sole)|Heel strap( hinge)?) (left|right)|Vent .*",
+    "tuft": "Cowlick"
+  },
+  "width_scale": {"shirt": 1.00, "shorts": 1.03, "shoes": 0.86, "tuft": 0.90},
+  "depth_scale": {"shirt": 1.04, "shorts": 0.95, "shoes": 1.02, "tuft": 0.95},
+  "shoe_floor_m": 0.0,
+  "donor_shoe_floor_m": 0.00918,
+  "shoe_height_scale": 0.80,
+  "tuft_offset": [0.015, 0.035]
+}

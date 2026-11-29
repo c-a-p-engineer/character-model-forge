@@ -3,6 +3,23 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
+function relaxedArms(vrm,scene) {
+  const neutral = {};
+  const armAngle = Math.PI * .35;
+  scene.updateMatrixWorld(true);
+  for (const side of ["left","right"]) {
+    const name=side+"UpperArm";
+    const arm=vrm.humanoid.getNormalizedBoneNode(name);
+    const elbow=vrm.humanoid.getNormalizedBoneNode(side+"LowerArm");
+    const direction=arm.parent.worldToLocal(elbow.getWorldPosition(new THREE.Vector3()))
+      .sub(arm.parent.worldToLocal(arm.getWorldPosition(new THREE.Vector3())));
+    const desired=Math.atan2(-Math.sin(armAngle),Math.sign(direction.x)*Math.cos(armAngle));
+    const delta=desired-Math.atan2(direction.y,direction.x);
+    neutral[name]=Math.atan2(Math.sin(delta),Math.cos(delta));
+  }
+  return neutral;
+}
+
 window.paperStatus = { ready: false };
 try {
   const loader = new GLTFLoader();
@@ -45,7 +62,22 @@ try {
       scene.updateMatrixWorld(true);
       const head = vrm.humanoid.getNormalizedBoneNode("head").getWorldPosition(new THREE.Vector3());
       const neck = vrm.humanoid.getNormalizedBoneNode("neck")?.getWorldPosition(new THREE.Vector3()) ?? head.clone().add(new THREE.Vector3(0,-.07,0));
-      const framing = {headHeight:1.60-neck.y, headCenter:(1.6+neck.y)/2};
+      const framing = manifest.art_first_review ? {headHeight:.62,headCenter:1.29} :
+        {headHeight:1.60-neck.y, headCenter:(1.6+neck.y)/2};
+      let armDrop;
+      if (manifest.art_first_review) {
+        const neutral = relaxedArms(vrm,scene);
+        for (const [name, angle] of Object.entries(neutral))
+          vrm.humanoid.getNormalizedBoneNode(name).rotation.z = angle;
+        vrm.update(0);
+        scene.updateMatrixWorld(true);
+        armDrop = ["left","right"].map(side => {
+          const shoulder = vrm.humanoid.getNormalizedBoneNode(side+"UpperArm").getWorldPosition(new THREE.Vector3());
+          const elbow = vrm.humanoid.getNormalizedBoneNode(side+"LowerArm").getWorldPosition(new THREE.Vector3());
+          return shoulder.y - elbow.y;
+        });
+        if (!armDrop.every(drop => drop > .05)) throw new Error("Arms must point down for art-first comparison");
+      }
       const materials=new Map(), unlit=new Map(), clays=new Map();
       vrm.scene.traverse(o=>{ if (o.isMesh) materials.set(o,o.material); });
       const clay = mat=>{
@@ -101,20 +133,13 @@ try {
         rearClay:{face:true,azimuth:180,mode:"clay"},
         rearWire:{face:true,azimuth:135,mode:"wire"},
       });
-      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,framing,referenceAlignment:{scale:scaling,origin}};
+      if (manifest.art_first_review) Object.assign(window.stylizedPoses,{
+        wideQuarter:{azimuth:45},wideRearQuarter:{azimuth:135},wideClay:{azimuth:45,mode:"clay"},
+        wideUnlit:{azimuth:45,mode:"unlit"},wideWire:{azimuth:45,mode:"wire"},
+      });
+      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,framing,armDrop,referenceAlignment:{scale:scaling,origin}};
     } else if (manifest.modular_review) {
-      const neutral = {};
-      const armAngle = Math.PI * .35;
-      scene.updateMatrixWorld(true);
-      for (const [side,sign] of [["left",1],["right",-1]]) {
-        const name=side+"UpperArm";
-        const arm=vrm.humanoid.getNormalizedBoneNode(name);
-        const elbow=vrm.humanoid.getNormalizedBoneNode(side+"LowerArm");
-        const direction=elbow.getWorldPosition(new THREE.Vector3()).sub(arm.getWorldPosition(new THREE.Vector3()));
-        const desired=Math.atan2(-Math.sin(armAngle),sign*Math.cos(armAngle));
-        const delta=desired-Math.atan2(direction.y,direction.x);
-        neutral[name]=Math.atan2(Math.sin(delta),Math.cos(delta));
-      }
+      const neutral = relaxedArms(vrm,scene);
       const materials=new Set();
       vrm.scene.traverse(obj => { if (obj.isMesh) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(mat=>materials.add(mat)); });
       const controls=["leftUpperArm","rightUpperArm","leftLowerArm","rightLowerArm","leftUpperLeg","leftLowerLeg","head"];
@@ -148,6 +173,10 @@ try {
         ["blink",{face:true,blink:1}],["mouth",{face:true,aa:1}],
         ["pose",{azimuth:25,angles:{rightUpperArm:[0,0,.72],rightLowerArm:[-.52,0,.5],leftUpperLeg:[.33,0,0],leftLowerLeg:[-.4,0,0]}}],
       ]);
+      if (manifest.art_first_poses) Object.assign(window.stylizedPoses,{
+        happy:{face:true,happy:1}, blinkTalk:{face:true,azimuth:35,blink:1,aa:1},
+        armsUp:{azimuth:34,angles:{leftUpperArm:[0,0,1.3],rightUpperArm:[0,0,-1.3]}},
+      });
       const draw=window.stylizedFrame;
       const neutralFace=draw({face:true});
       const probes={blink:neutralFace!==draw({face:true,blink:1}),mouth:neutralFace!==draw({face:true,aa:1}),

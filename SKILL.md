@@ -40,3 +40,5 @@ When hair still reads as a rounded mass, compare low-density strand sections wit
 For a neural mesh experiment, run a coarse local inference and inspect Clay, vertex color, and separated parts before baking or rigging. Keep unseen views out of inference if they are needed for evaluation. Reuse only shape cues that hold up against those views. [CPU TripoSR experiment and external methods](references/neural-3d-generation.md)
 
 For part-based neural generation, keep masks and rectangular controls in the same crop frame. Compare depth from the side before accepting a clean front silhouette. Gate depth priors against registered artwork and preserve the existing mesh and rig outside the intended deformation. [Part masking, neural failure modes, and a bounded fit](references/neural-part-fitting.md)
+
+For an art-first build, start with a license-checked avatar whose face, hair and rig work together. Adjust body proportions before adding clothes. Fit replacement clothing to mapped joint anchors and review exposed skin, old texture motifs and coverage through shoulder and leg poses. [The full-body Vivi study](references/art-first-avatar.md)

@@ -217,8 +217,8 @@ def configure_vrm1(rig, mapping, substitute):
     return vrm
 
 
-def normalize_mtoon_fallback(path):
-    """Remove the conflicting legacy Unlit flag where MToon is present."""
+def normalize_mtoon_fallback(path, *, root_skinned_meshes=False):
+    """Remove conflicting legacy Unlit flags and optionally lift identity skin children."""
     raw = path.read_bytes()
     length = struct.unpack_from("<I",raw,12)[0]
     gltf = json.loads(raw[20:20+length])
@@ -229,7 +229,21 @@ def normalize_mtoon_fallback(path):
         if "VRMC_materials_mtoon" in extensions and unlit in extensions:
             extensions.pop(unlit)
             cleaned += 1
-    if not cleaned:
+    rooted = 0
+    if root_skinned_meshes and len(gltf["scenes"]) == 1:
+        for scene in gltf["scenes"]:
+            for root in list(scene["nodes"]):
+                wrapper = gltf["nodes"][root]
+                if any(key in wrapper for key in ("matrix", "translation", "rotation", "scale", "mesh", "skin")):
+                    continue
+                indices = wrapper.get("children", [])
+                children = [idx for idx in indices if {"mesh", "skin"} <= gltf["nodes"][idx].keys()
+                            and not {"matrix", "translation", "rotation", "scale", "children"} &
+                            gltf["nodes"][idx].keys()]
+                wrapper["children"] = [idx for idx in indices if idx not in children]
+                scene["nodes"].extend(children)
+                rooted += len(children)
+    if not (cleaned or rooted):
         return 0
     used = gltf.get("extensionsUsed", [])
     if unlit in used and all(unlit not in m.get("extensions", {}) for m in gltf["materials"]):
