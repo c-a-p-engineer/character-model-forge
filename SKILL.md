@@ -38,3 +38,5 @@ For an anime/NPR benchmark, keep the source VRM and rig fixed and render a licen
 When hair still reads as a rounded mass, compare low-density strand sections with the current shape under the same material profile. Keep the face, non-hair meshes and rig fixed. Validate the rear roots, hem and side gaps in Clay before adding line or highlights. [Mesh architecture, controls and review](references/anime-mesh-architecture.md)
 
 For a neural mesh experiment, run a coarse local inference and inspect Clay, vertex color, and separated parts before baking or rigging. Keep unseen views out of inference if they are needed for evaluation. Reuse only shape cues that hold up against those views. [CPU TripoSR experiment and external methods](references/neural-3d-generation.md)
+
+For part-based neural generation, keep masks and rectangular controls in the same crop frame. Compare depth from the side before accepting a clean front silhouette. Gate depth priors against registered artwork and preserve the existing mesh and rig outside the intended deformation. [Part masking, neural failure modes, and a bounded fit](references/neural-part-fitting.md)

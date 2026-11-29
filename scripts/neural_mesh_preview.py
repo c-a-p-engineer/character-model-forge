@@ -1,6 +1,7 @@
 """Render a neural GLB or VRM with normalized orthographic CPU review cameras."""
 import argparse
 import math
+import re
 from pathlib import Path
 import sys
 import time
@@ -41,6 +42,16 @@ def render_views(output, scene, camera, target, height, scale, suffix, angles):
 def main(args):
     start = time.perf_counter()
     meshes = load(args.source, args.addon)
+    if args.mesh_pattern:
+        selected = []
+        for obj in meshes:
+            if re.search(args.mesh_pattern, obj.name, re.IGNORECASE):
+                selected.append(obj)
+            else:
+                obj.hide_render = True
+        meshes = selected
+    if not meshes:
+        raise ValueError("No meshes matched the preview")
     bounds = [obj.matrix_world @ Vector(p) for obj in meshes for p in obj.bound_box]
     minima = Vector(tuple(min(p[axis] for p in bounds) for axis in range(3)))
     maxima = Vector(tuple(max(p[axis] for p in bounds) for axis in range(3)))
@@ -48,9 +59,10 @@ def main(args):
     if height <= 0:
         raise ValueError("No mesh height")
     target = (minima + maxima) * 0.5
+    frame = max(maxima - minima) if args.part else height
     face = Vector((target.x, target.y, maxima.z - height * 0.17))
     scene = bpy.context.scene
-    camera = camera_setup(target, height * 1.16, args.size)
+    camera = camera_setup(target, frame * 1.16, args.size)
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.render_aa = "16"
     shading = scene.display.shading
@@ -58,12 +70,13 @@ def main(args):
     shading.color_type = "SINGLE"
     shading.single_color = (0.54, 0.60, 0.69)
     args.out.mkdir(parents=True, exist_ok=True)
-    render_views(args.out, scene, camera, target, height, 1.16, "clay", ANGLES)
-    render_views(args.out, scene, camera, face, height, 0.51, "head", ANGLES)
+    render_views(args.out, scene, camera, target, frame, 1.16, "clay", ANGLES)
+    if not args.part:
+        render_views(args.out, scene, camera, face, height, 0.51, "head", ANGLES)
     if args.source.suffix.lower() == ".glb":
         shading.light = "FLAT"
         shading.color_type = "VERTEX"
-        render_views(args.out, scene, camera, target, height, 1.16, "vertex", ANGLES)
+        render_views(args.out, scene, camera, target, frame, 1.16, "vertex", ANGLES)
 
     solid = bpy.data.materials.new("Surface")
     solid.diffuse_color = (0.54, 0.60, 0.69, 1)
@@ -84,7 +97,7 @@ def main(args):
         wire.thickness = height * 0.0006 / max(obj.matrix_world.to_scale())
         wire.offset = 1
         wire.material_offset = 1
-    render_views(args.out, scene, camera, target, height, 1.16, "wire", {"quarter": ANGLES["quarter"]})
+    render_views(args.out, scene, camera, target, frame, 1.16, "wire", {"quarter": ANGLES["quarter"]})
     print(f"{len(meshes)} meshes. Preview time {time.perf_counter()-start:.2f}s")
 
 
@@ -94,4 +107,6 @@ if __name__ == "__main__":
     cli.add_argument("out", type=Path)
     cli.add_argument("--addon", type=Path)
     cli.add_argument("--size", type=int, default=384)
+    cli.add_argument("--mesh-pattern", help="Include only mesh objects matching this regular expression")
+    cli.add_argument("--part", action="store_true", help="Frame the widest axis and omit head close-ups")
     main(cli.parse_args(sys.argv[sys.argv.index("--") + 1:]))

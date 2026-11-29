@@ -157,6 +157,8 @@ The [anime mesh architecture study](references/anime-mesh-architecture.md) measu
 
 The [neural 3D study](references/neural-3d-generation.md) runs TripoSR on CPU and produces textured-by-vertex GLBs with multi-view stills. Direct use is deferred because the face, hair and clothes form one noisy surface. Preserve the current VRM pipeline, and test isolated shape constraints or a licensed semantic generator before transferring geometry.
 
+The [part-based neural study](references/neural-part-fitting.md) tested masked hair, shirt and shoe assets at 96³ and 128³. TripoSR reproduced front contours and flattened the parts. The bounded rear hair fit preserved the VRM structure and rejected the neural depth prior. Next, keep G for modeling and validate a geometry-gated color projection on existing UVs or test a licensed semantic generator before attempting part swaps.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

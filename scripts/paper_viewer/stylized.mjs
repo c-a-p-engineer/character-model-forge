@@ -31,10 +31,15 @@ try {
     const box = new THREE.Box3().setFromObject(vrm.scene);
     const extent=box.getSize(new THREE.Vector3());
     if (!(extent.y>0)) throw new Error("Empty reference bounds");
-    const scaling=1.60/extent.y;
     const center=box.getCenter(new THREE.Vector3());
+    const {scale:scaling,origin}=manifest.reference_alignment ?? {
+      scale:1.60/extent.y,origin:[center.x,box.min.y,center.z],
+    };
+    if (!(scaling>0) || !Number.isFinite(scaling) || origin.length!==3 || !origin.every(Number.isFinite)) {
+      throw new Error("Invalid reference alignment");
+    }
     vrm.scene.scale.multiplyScalar(scaling);
-    vrm.scene.position.sub(new THREE.Vector3(center.x,box.min.y,center.z).multiplyScalar(scaling));
+    vrm.scene.position.sub(new THREE.Vector3(...origin).multiplyScalar(scaling));
     if (manifest.npr_review) {
       vrm.update(0);
       scene.updateMatrixWorld(true);
@@ -96,7 +101,7 @@ try {
         rearClay:{face:true,azimuth:180,mode:"clay"},
         rearWire:{face:true,azimuth:135,mode:"wire"},
       });
-      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,framing};
+      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,framing,referenceAlignment:{scale:scaling,origin}};
     } else if (manifest.modular_review) {
       const neutral = {};
       const armAngle = Math.PI * .35;
