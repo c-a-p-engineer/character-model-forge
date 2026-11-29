@@ -15,6 +15,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_vrm import ADDON, REQUIRED, skeleton
 from rig import Renderer, write_json
+from anime_surface_mesh import leaf_offsets, rear_panels
 from stylized_anime_head import cap_hem, face_relief, layered_lens
 from stylized_detail import FINGERS, build_hand, sleeve_opening, transcription
 from stylized_source_art import eye_surface, paint_volumes
@@ -91,6 +92,7 @@ class Model:
     eyes = ()
     detailed_flow = False
     anime_head = False
+    mesh_architecture = None
     reference_finish = False
     material = staticmethod(material)
 
@@ -191,6 +193,11 @@ class Model:
         lens=self.lens_locks and color in ("hair","gold","hairShade","underHair","hairLight")
         layered = self.anime_head and lens and name.startswith(
             ("Center bangs","Outer bang","Layered bang","Pointed front lock","Side hair","Temple strand"))
+        strips = self.mesh_architecture and layered and (
+            self.mesh_architecture == "H" or name.startswith(("Center bangs","Outer bang","Layered bang"))
+        )
+        if strips:
+            samples,steps = 8,2
         locations = list(interpolate(controls,steps))
         rows = []
         for i,(x,y,d,rx,rd) in enumerate(locations):
@@ -220,6 +227,10 @@ class Model:
                 point.z -= 2.2*(1.-smooth(0.,.33,t))
                 if name == "Center bangs":
                     point.y += 4.5*smooth(.52,1.,t)
+            if strips:
+                cross = leaf_offsets(rx,rd,self.mesh_architecture=="H")
+                rows.append([point+side*u+forward*v for u,v in cross])
+                continue
             for j in range(samples):
                 angle=2*pi*j/samples
                 width,depth=max(.1,rx),max(.1,rd)
@@ -275,6 +286,32 @@ class Model:
             skin.name = "skin — Face shell"
             head.data.materials[0] = skin
         return head
+
+    def paneled_hair(self, controls, influence, posterior_width):
+        # Keep the crown under the rear bands and close above the hem so
+        # their tips own the outer silhouette.
+        guides = self.surface_guides
+        support = [*controls[:6], *((controls[5][0], *row) for row in guides["backing_hem"])]
+        rings=[]
+        for x,y,d,rx,rd in interpolate(support,2):
+            width = posterior_width(y) if posterior_width else 1.
+            lower = smooth(144.,201.,y)
+            row=[]
+            for j in range(48):
+                angle = 2*pi*j/48
+                front = max(0.,sin(angle))
+                rear = max(0.,-sin(angle))
+                section = 1.+(width-1.)*rear
+                row.append((x+rx*section*cos(angle), y-9.*lower*front,
+                            d+(rd-9.*lower*front-7.*lower*rear)*sin(angle)))
+            rings.append(row)
+        self.rings("Hair crown backing",rings,"hair",influence,48)
+        envelope = [*controls[2:6],controls[6],controls[7]]
+        # Follow the multi-view posterior width without moving the front.
+        envelope = [(x,y,d,rx*(posterior_width(y) if posterior_width else 1.),rd)
+                    for x,y,d,rx,rd in envelope]
+        for index,rows in enumerate(rear_panels(envelope,guides["rear_panels"],guides["rear_tip_offsets"])):
+            self.rings(f"Panel hair {index+1}",rows,"hair",influence,8)
 
     def flowed_cap(self, controls, influence, posterior_width=None):
         _,steps=counts(88,11,self.budget,"body")
@@ -415,7 +452,10 @@ def build_head(model, source, annotation, output, views, alignment):
                                           y * front_alpha.height / GUIDE_HEIGHT)
                 confidence = smooth(45., 75., y) * (1. - smooth(214., 230., y))
                 return 1. + confidence * (observed - 1.)
-        model.flowed_cap(nape,head,posterior_width)
+        if model.mesh_architecture == "H":
+            model.paneled_hair(nape,head,posterior_width)
+        else:
+            model.flowed_cap(nape,head,posterior_width)
     else:
         model.lathe("Rear hair volume",nape,"hair",head,64,steps=8)
     for side in (-1,1):
@@ -626,6 +666,8 @@ def main():
     parser.add_argument("--rear-hair-pigment",action="store_true")
     parser.add_argument("--reference-finish",action="store_true")
     parser.add_argument("--anime-head",action="store_true")
+    parser.add_argument("--mesh-architecture",choices=("G","H"))
+    parser.add_argument("--surface-guides",type=Path)
     parser.add_argument("--hair-guides",type=Path)
     parser.add_argument("--hair-variant",choices=("shell","ribbon"),default="ribbon")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -635,6 +677,10 @@ def main():
         parser.error("--reference-finish requires --views and --style mtoon")
     if args.anime_head and not (args.facial_flow_detail and args.lens_locks):
         parser.error("--anime-head requires --facial-flow-detail and --lens-locks")
+    if args.mesh_architecture and (not args.anime_head or not args.uv_atlas):
+        parser.error("--mesh-architecture requires --anime-head and --uv-atlas")
+    if args.mesh_architecture=="H" and not args.surface_guides:
+        parser.error("Architecture H requires --surface-guides")
     renderer = Renderer(args.model.resolve())
     if renderer.rig["id"] != "blonde-red-eyes-4heads":
         raise ValueError("This design preset is indexed to the four-head fixture")
@@ -652,6 +698,8 @@ def main():
     model.refine_hair=args.refine_hair
     model.reference_finish=args.reference_finish
     model.anime_head=args.anime_head
+    model.mesh_architecture=args.mesh_architecture
+    model.surface_guides=json.loads(args.surface_guides.read_text()) if args.surface_guides else {}
     model.hair_guides=json.loads(args.hair_guides.read_text())["guides"] if args.hair_guides else ()
     model.hair_variant=args.hair_variant
     if model.hair_guides and not (args.facial_flow_detail and args.refine_hair and args.uv_atlas):
@@ -705,7 +753,7 @@ def main():
         "reference_joints":joints,"source":renderer.rig["source"],"detail_reference":detail["provenance"],
         "blender":bpy.app.version_string,"vrm_addon":"4.10.5",
         "source_painted_volumes":painted,"illustrated_eyes":True,
-        "reference_finish":args.reference_finish,"anime_head":args.anime_head,"shirt_fit":shirt_fit,
+        "mesh_architecture":args.mesh_architecture,"reference_finish":args.reference_finish,"anime_head":args.anime_head,"shirt_fit":shirt_fit,
         "reference_alignment":alignment,"visible_face_fit":face_fit,"budget_target":args.budget,"material_style":args.style,"lens_locks":args.lens_locks,"uv_atlas":args.uv_atlas,"facial_flow_detail":args.facial_flow_detail,
     })
 

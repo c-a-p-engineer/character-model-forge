@@ -34,3 +34,5 @@ For image-driven part selection, retain source hashes and separate the observed 
 For a social demo of a completed VRM, use the [vertical SNS replay](references/sns-vrm-demo.md). Preserve the source VRM, use the shared rig and camera path, and keep narration and visemes on one frame clock. Verify decoded streams and frame margins before delivery.
 
 For an anime/NPR benchmark, keep the source VRM and rig fixed and render a licensed reference in the same renderer. Compare a texture-preserving Unlit control, Clay, a standard MToon change, and a geometry reference before increasing detail. Track lighting and tone mapping separately from the export. Publish the result for review on design, anime appearance, and technical axes. [Benchmark and replay](references/npr-benchmark.md)
+
+When hair still reads as a rounded mass, compare low-density strand sections with the current shape under the same material profile. Keep the face, non-hair meshes and rig fixed. Validate the rear roots, hem and side gaps in Clay before adding line or highlights. [Mesh architecture, controls and review](references/anime-mesh-architecture.md)

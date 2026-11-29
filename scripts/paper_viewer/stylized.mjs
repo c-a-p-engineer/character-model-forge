@@ -91,6 +91,11 @@ try {
         clay:{face:true,azimuth:45,mode:"clay"},unlit:{face:true,azimuth:45,mode:"unlit"},
         wire:{face:true,azimuth:45,mode:"wire"},neutral:{face:true,azimuth:45,neutral:true},
       };
+      if (manifest.anime_mesh_review) Object.assign(window.stylizedPoses,{
+        rearQuarter:{face:true,azimuth:135},rearHead:{face:true,azimuth:180},
+        rearClay:{face:true,azimuth:180,mode:"clay"},
+        rearWire:{face:true,azimuth:135,mode:"wire"},
+      });
       window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,framing};
     } else if (manifest.modular_review) {
       const neutral = {};

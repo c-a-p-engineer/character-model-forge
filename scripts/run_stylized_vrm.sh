@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# -lt 2 ]]; then
-    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--facial-flow-detail] [--hair-guides JSON] [--hair-variant shell|ribbon] [--refine-hair] [--rear-hair-pigment] [--reference-finish] [--anime-head] [--stills]" >&2
+    echo "Usage: bash scripts/run_stylized_vrm.sh VERIFIED_ADDON_ZIP NEW_OUTPUT_DIR [PAPER_FRONT_PNG] [--voice DIRECTORY] [--previous-front PNG] [--budget TRIANGLES] [--style pbr|unlit|mtoon] [--lens-locks] [--uv-atlas] [--views JSON] [--fit-front-face] [--facial-flow-detail] [--hair-guides JSON] [--hair-variant shell|ribbon] [--refine-hair] [--rear-hair-pigment] [--reference-finish] [--anime-head] [--mesh-architecture G|H] [--surface-guides JSON] [--stills | --export-only]" >&2
     exit 2
 fi
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -13,6 +13,7 @@ comparison=()
 voice=()
 export_options=()
 viewer_options=()
+export_only=false
 if [[ $# -gt 0 && "$1" != --* ]]; then
     comparison=(--paper-front "$(realpath -e -- "$1")")
     shift
@@ -27,16 +28,20 @@ while [[ $# -gt 0 ]]; do
             comparison+=(--previous-front "$(realpath -e -- "${2:?Missing previous render}")")
             shift 2
             ;;
-        --budget|--style|--hair-variant)
+        --budget|--style|--hair-variant|--mesh-architecture)
             export_options+=("$1" "${2:?Missing option value}")
             shift 2
             ;;
-        --views|--hair-guides)
+        --views|--hair-guides|--surface-guides)
             export_options+=("$1" "$(realpath -e -- "${2:?Missing views manifest}")")
             shift 2
             ;;
         --lens-locks|--uv-atlas|--fit-front-face|--facial-flow-detail|--refine-hair|--rear-hair-pigment|--reference-finish|--anime-head)
             export_options+=("$1")
+            shift
+            ;;
+        --export-only)
+            export_only=true
             shift
             ;;
         --stills)
@@ -64,6 +69,9 @@ if ! blender -b --factory-startup --offline-mode --python-exit-code 1 --python s
     "$out/png-model" "$runtime" "$out" "${export_options[@]}" > "$out/export.log" 2>&1; then
     tail -40 "$out/export.log" >&2
     exit 1
+fi
+if "$export_only"; then
+    exit 0
 fi
 node scripts/paper_viewer/verify.mjs "$out" --stylized "${voice[@]}" "${viewer_options[@]}"
 if [[ ${#viewer_options[@]} -gt 0 ]]; then

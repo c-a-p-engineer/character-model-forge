@@ -1,0 +1,7 @@
+{
+  "source": "blonde-red-eyes-4heads-back.png",
+  "note": "Approximate alternating lengths and sweep of the rear hem. Upper stations use the reference-fitted cap envelope.",
+  "backing_hem": [[202, -16, 72, 37], [205, -10, 35, 27]],
+  "rear_panels": 9,
+  "rear_tip_offsets": [[-6, -0.055], [-2, -0.050], [0, -0.035], [4, -0.020], [7, 0.002], [3, 0.028], [0, 0.047], [-2, 0.055], [-6, 0.062]]
+}

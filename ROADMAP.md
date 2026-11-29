@@ -153,6 +153,8 @@ The [four-head anime head pass](references/four-head-anime-head.md) integrates n
 
 The [NPR material benchmark](references/npr-benchmark.md) compares the unchanged four-head avatar with Vivi, a pixiv VRM 1.0 sample and two SD Unity FBXs. Keep the F material profile as a review candidate. If the remaining broad hair surfaces are unacceptable after review, prioritize the hair topology rather than renderer complexity.
 
+The [anime mesh architecture study](references/anime-mesh-architecture.md) measures the SD Unity Chan and SD Toko references and compares F with two new hair profiles. G is the review candidate for thinner bangs (45,634 triangles). H adds rear panels (35,378 triangles) and exposes root seams and visible gaps. Keep F as the baseline. The next geometry experiment is a small set of rear strands with staggered, integrated roots and a shared nape surface. Test at least one other style before generalizing.
+
 ### Hybrid VRM quality checkpoint
 
 The first multi-input [Hybrid checkpoint](references/hybrid-vrm.md) adds normalized silhouette-derived volume, optional MToon backing and a portrait QA export alongside the original Paper profile. It includes short-hair and hoodie coverage independent of the earlier fixture family. Continue with deep-joint deformation and 3D contact checks, then broaden segmentation and fixture coverage before treating the exports as production-ready. The checkpoint records the remaining face, hair, clothing, rig and motion gates.

@@ -12,24 +12,28 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from external_head_study import camera_setup, render_set
 
 
+def load_reference(addon_root, source, fbx):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if fbx:
+        if bpy.ops.import_scene.fbx(filepath=str(source.resolve())) != {"FINISHED"}:
+            raise RuntimeError("FBX import did not finish")
+    else:
+        sys.path.insert(0,str(addon_root.resolve()))
+        addon = addon_utils.enable("VRM_Addon_for_Blender-release",default_set=True)
+        if not addon or tuple(addon.bl_info["version"]) != (4,10,5):
+            raise RuntimeError("Expected VRM Add-on 4.10.5")
+        if bpy.ops.import_scene.vrm("EXEC_DEFAULT",filepath=str(source.resolve())) != {"FINISHED"}:
+            raise RuntimeError("VRM import did not finish")
+    bpy.context.view_layer.update()
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ("addon","vrm","out"):
         parser.add_argument(name,type=Path)
     parser.add_argument("--fbx",action="store_true",help="Clay render of an FBX with its source shaders excluded")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    if args.fbx:
-        if bpy.ops.import_scene.fbx(filepath=str(args.vrm.resolve())) != {"FINISHED"}:
-            raise RuntimeError("FBX import did not finish")
-    else:
-        sys.path.insert(0,str(args.addon.resolve()))
-        addon = addon_utils.enable("VRM_Addon_for_Blender-release",default_set=True)
-        if not addon or tuple(addon.bl_info["version"]) != (4,10,5):
-            raise RuntimeError("Expected VRM Add-on 4.10.5")
-        if bpy.ops.import_scene.vrm("EXEC_DEFAULT",filepath=str(args.vrm.resolve())) != {"FINISHED"}:
-            raise RuntimeError("VRM import did not finish")
-    bpy.context.view_layer.update()
+    load_reference(args.addon, args.vrm, args.fbx)
     scene = bpy.context.scene
     meshes = [o for o in scene.objects if o.type=="MESH"]
     coordinates = [o.matrix_world @ Vector(p) for o in meshes for p in o.bound_box]
