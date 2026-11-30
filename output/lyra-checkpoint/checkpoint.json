@@ -1,0 +1,24 @@
+{
+  "checkpoint": "lyra-vrm-before-next-reference-set",
+  "created_utc": "2026-11-30",
+  "branch": "codex/anime-vrm-quality",
+  "commit": "883e7c0",
+  "model": {
+    "artifact": "/workspace/shared/downloads/lyra/Lyra.vrm",
+    "sha256": "de3ed3e591d6d53c00e7d89b1d45bfa685135ce862159adc0c8986ea8bb93e43",
+    "validator": "glTF Validator errors=0 warnings=0",
+    "triangles": 26298,
+    "humanoid_bones": 54,
+    "spring_bone_joints": 28,
+    "visemes_verified": ["aa", "ih", "ou", "ee", "oh"],
+    "visual_checks": ["front", "three_quarter", "profile", "back", "blink", "happy", "surprised", "wave"]
+  },
+  "next_reference_set": {
+    "status": "shown_in_conversation_but_raw_files_not_available_to_workspace_tools",
+    "seen_views": ["design_sheet", "front_t_pose", "face_closeup", "hoodie_front", "side_profile", "rear_reference"],
+    "planned_additional_images": 4,
+    "required_action": "After the next four images are attached as files, copy them into this checkpoint's references directory without modifying pixels and record SHA-256, dimensions, mode and alpha quality."
+  },
+  "reproduction": "python examples/experiments/lyra/build.py BASE_VRM VIVI_VRM output/lyra/stylized-avatar.vrm --portrait thumbnail.png",
+  "license": "The pinned Vivi base is the pixiv CC0 reference model. Lyra metadata requests credit to Character Model Forge and pixiv Inc. / VRoid Project. Verify each future reference image's rights before redistributing it."
+}
