@@ -15,7 +15,8 @@
   },
   "next_reference_set": {
     "status": "shown_in_conversation_but_raw_files_not_available_to_workspace_tools",
-    "seen_views": ["design_sheet", "front_t_pose", "face_closeup", "hoodie_front", "side_profile", "rear_reference"],
+    "seen_views": ["design_sheet", "front_t_pose", "face_closeup", "hoodie_front", "side_profile", "rear_reference", "expression_sheet", "multi_angle_face_sheet", "clothing_and_accessory_sheet"],
+    "conversation_image_count": 9,
     "planned_additional_images": 4,
     "required_action": "After the next four images are attached as files, copy them into this checkpoint's references directory without modifying pixels and record SHA-256, dimensions, mode and alpha quality."
   },
