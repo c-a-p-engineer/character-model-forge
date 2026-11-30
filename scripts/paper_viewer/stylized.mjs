@@ -144,6 +144,11 @@ try {
       vrm.scene.traverse(obj => { if (obj.isMesh) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(mat=>materials.add(mat)); });
       const controls=["leftUpperArm","rightUpperArm","leftLowerArm","rightLowerArm","leftUpperLeg","leftLowerLeg","head"];
       const expressions=["blink","aa","happy"];
+      const performance = Boolean(manifest.performance_review);
+      if (performance) {
+        controls.push("rightHand","leftHand","rightUpperLeg","rightLowerLeg","spine");
+        expressions.push("blinkLeft","surprised","angry","sad","ih","ou","ee","oh");
+      }
       function pose(state) {
         for (const name of controls) {
           const bone=vrm.humanoid.getNormalizedBoneNode(name);
@@ -152,11 +157,16 @@ try {
           bone.rotation.set(rotation[0],rotation[1],rotation[2]+(neutral[name] ?? 0),"ZYX");
         }
         for (const name of expressions) vrm.expressionManager.setValue(name,state[name] ?? 0);
-        vrm.update(0);
+        vrm.update(performance ? state.dt ?? 0 : 0);
         scene.updateMatrixWorld(true);
       }
       window.stylizedFrame = (state={}) => {
         pose(state);
+        if (performance) {
+          const requestedWidth = state.highResolution ? 1080 : 540;
+          if (renderer.domElement.width !== requestedWidth)
+            renderer.setSize(requestedWidth,requestedWidth*4/3);
+        }
         for (const material of materials) material.wireframe=Boolean(state.wire);
         const angle=((state.azimuth ?? 0)%360)*Math.PI/180;
         const y=state.face ? 1.31 : .81;
@@ -182,7 +192,41 @@ try {
       const probes={blink:neutralFace!==draw({face:true,blink:1}),mouth:neutralFace!==draw({face:true,aa:1}),
         pose:draw({azimuth:25})!==draw(window.stylizedPoses.pose),returned:draw()===draw({azimuth:360})};
       if (Object.values(probes).includes(false)) throw new Error("Modular comparison probe failed: "+JSON.stringify(probes));
-      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,probes};
+      const performanceProbes = {};
+      if (performance) {
+        const springs = vrm.springBoneManager;
+        if (!springs || !springs.joints.size) throw new Error("No spring joints loaded");
+        const joints = [...springs.joints];
+        pose({});
+        springs.reset();
+        const start = joints.map(joint => joint.bone.quaternion.clone());
+        let maxRadians = 0;
+        for (let frame=0; frame<45; frame++) {
+          pose({angles:{head:[0,.26*Math.sin(frame*2*Math.PI/45),0]},dt:1/60});
+          joints.forEach((joint,i) => {
+            maxRadians = Math.max(maxRadians,start[i].angleTo(joint.bone.quaternion));
+          });
+        }
+        if (!(maxRadians>.001)) throw new Error("Spring joints stayed at rest");
+        pose({});
+        springs.reset();
+        Object.assign(performanceProbes,{springJoints:joints.length,maxLocalRadians:maxRadians});
+        const neutral = draw({face:true});
+        const visemes = new Set();
+        for (const expression of ["aa","ih","ou","ee","oh","surprised","blinkLeft","angry","sad"]) {
+          const result = draw({face:true,[expression]:1});
+          if (neutral===result) throw new Error("Inactive expression "+expression);
+          if (["aa","ih","ou","ee","oh"].includes(expression)) visemes.add(result);
+          window.stylizedPoses[expression]={face:true,[expression]:1};
+        }
+        if (visemes.size !== 5) throw new Error("Visemes must render distinctly");
+        performanceProbes.uniqueVisemes = visemes.size;
+        window.stylizedPoses.portrait = {highResolution:true,face:true,azimuth:9,happy:.16,aa:.015,angles:{head:[.045,-.095,.10]}};
+        window.stylizedPoses.greeting = {highResolution:true,happy:.56,aa:.18,angles:{head:[0,.07,-.12],rightUpperArm:[-.25,0,-1.05],
+          rightLowerArm:[-.45,0,-.95],rightHand:[0,0,-.15],leftUpperLeg:[.18,0,0],leftLowerLeg:[-.26,0,0]}};
+      }
+      window.paperStatus={ready:true,referenceOnly:true,title:vrm.meta.name,probes,
+        ...(performance ? {performanceProbes} : {})};
     } else {
     window.stylizedFrame = state => {
       const angle=(state.azimuth ?? 0)*Math.PI/180;
