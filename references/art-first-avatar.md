@@ -35,6 +35,14 @@ M3ではVivi由来のまぶた・口・髪の層のまとまりと、Tシャツ�
 
 Viviはpixiv公認の旧ベータ版CC0。元のVRMは改変せず、Kを中間データとして使った。Forge Gの衣装・アホ毛は既存実験の出力を再利用した。新しいVRMの利用条件はGの実験元と同等の設定とし、ViviのCC0表記を合成作品全体のメタデータに継承していない。原画は所有者提供、既存の素材が持つ条件を継承する。SDユニティちゃん・SDトーコちゃんは比較用、クレジットは© UTJ/UCL。パーツ転用はない。 [Viviの個別CC0表記](https://vroid.pixiv.help/hc/ja/articles/900000088126) · [参考モデルの条件](anime-mesh-architecture.md) · [原画の来歴](../examples/fixtures/blonde-red-eyes/README.md)
 
+## Bindings and hair lining
+
+A trim can have its own skinned mesh. Painting a lower shirt opening while leaving the original binding in place produced a second collar. Identify all surfaces in a profile view before changing the texture. Mark the seam in the garment's UV chart, sample XYZ for each point with `scripts/registered_surface.py`, and offset the actual binding a small distance along its supporting surface. The sampler uses barycentric interpolation on the indexed triangles. It rejects missing points and stacked charts that resolve to different positions. Keep the binding weights where the new seam still follows the same bones. Inspect a raised shoulder and a head turn.
+
+For a bob, review the gold outer panels, darker lining and backing independently. A smooth backing extended to the tips can leave a flat band across the entire nape. Register the lower contour and pigment from a rear drawing at the crown, neck and widest point. Give the backing clearance above selected tips, and use distinct padded UV islands for the backing and separate locks. Keep lighting and the camera fixed while comparing how the overlap reads in profile and at the rear. A single character supplied evidence for this treatment. Re-register the view for another character.
+
+Render the exported VRM in the independent viewer at portrait and full-body sizes. Preserve material alpha in the Unlit and Clay controls. A patch that follows the character in Unlit is a texture suspect. A gap visible in Clay warrants a surface and weights inspection. On one sleeve, front-view projection sampled a neighboring contour that became a spot in profile. Local painted compression folds held up better through elbow flexion. Record the discarded frame and the corrected frame privately.
+
 ## 再現
 
 前回手順でKの `output/modular-select-4/stylized-avatar.vrm`、Gの `output/anime-mesh-review/G/stylized-avatar.vrm` を用意する。 `addon_dir` はVRM Add-on 4.10.5の展開先、`vivi` は [旧ベータVivi](modular-avatar-m1.md#外部資料と採用範囲) の固定配布ファイル。下記は [設定JSON](../examples/experiments/art-first-four-head.json) を基に初回Mと最終M3を生成する。初回Mは当時の造形差分を再現し、現行の書き出し時にルートノードを正規化する。
