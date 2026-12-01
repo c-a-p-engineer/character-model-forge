@@ -133,6 +133,7 @@ def build(rest, kind, output):
         for side, sgn in [("left", 1), ("right", -1)]:
             p = (phase + (0 if sgn == 1 else 0.5)) % 1
             span = speed * period * stance
+            foot_pitch = 0.0
             if p <= stance:
                 dz = span * (0.5 - p / stance)
                 lift = 0
@@ -145,12 +146,19 @@ def build(rest, kind, output):
                     - speed * period * (1 - stance) * t
                     + speed * period * travel
                 )
+                # Rotate the free shoe through toe-off and heel preparation.
+                # The zero slope at both ends preserves the planted contact.
+                foot_pitch = (
+                    (0.62 if run else 0.40)
+                    * math.sin(math.tau * t)
+                    * math.sin(math.pi * t) ** 2
+                )
                 lift = leg * (0.31 if run else 0.115) * math.sin(math.pi * t) ** 2
             u, k, f = [rest[side + x] for x in ("UpperLeg", "LowerLeg", "Foot")]
             goal = f + np.array([0, lift, dz])
             origin = hip + pelvis.apply(u - rest["hips"])
             thigh, shin = solve_leg(k - u, f - k, pelvis.inv().apply(goal - origin))
-            ankle = (pelvis * thigh * shin).inv()
+            ankle = (pelvis * thigh * shin).inv() * R.from_euler("x", foot_pitch)
             swing = math.cos(math.tau * p) * (0.53 if run else 0.29)
             # X flexion after lowering the T-pose arms gives opposing sagittal swing.
             arm = R.from_euler("x", swing) * R.from_euler(
