@@ -9,3 +9,7 @@ Audit snapshot 2026-11-28. The four-head run used the existing Codex Cloud syste
 | Four-head fixture | Owner-supplied experiment material. Original bytes and fixture provenance retained. Generated asset redistribution terms are separate from the code's MIT license. [Fixture provenance](../examples/fixtures/blonde-red-eyes/README.md) | Resolved from the project's public `master` and verified by the manifest blob ID. | Portable editable RGBA parts and local model artifacts. |
 
 GitHub contributor counts reflect the public API listing, which may omit contributors or aggregate identities. No external Skill was imported. The local skill captures the tested methods and avoids runtime reliance on small external repositories. Standard binary distributions should be fetched from the official Python package or OS repository. Use the existing known fixture for the pinned first-mission reproduction and review current upstream advisories before processing untrusted inputs or choosing a production build.
+
+## Optional experimental dependency (2026-12-03)
+
+[Forma 0.4.0 evaluation](forma.md) is isolated from the baseline. Source revision and upstream MIT license are recorded; actual runtime, maintenance, transitive license and supply-chain review remain pending. No automatic installation or vendored code.

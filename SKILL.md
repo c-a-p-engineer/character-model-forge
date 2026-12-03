@@ -15,3 +15,5 @@ description: Generate and validate an editable character model from a reference 
 For Paper VRM, inspect elbow close-ups, cuff movement and skirt or shorts overlaps together with the joint report. Local coverage and edge colors can change when parts legitimately occlude one another. Use the same pose suite when comparing iterations and treat normalized rest pose and posed reference fidelity as separate observations.
 
 For a speech deliverable, run the [full-body motion suite](references/motion-suite.md). It validates visible control changes and packages the final voice and motion checks in one MP4.
+
+For experimental volumetric geometry only, see the [Forma probe](references/forma.md). Use it only with a reviewed local executable; do not replace the current VRM path or claim validated geometry without real engine and visual checks.

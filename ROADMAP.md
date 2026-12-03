@@ -99,6 +99,8 @@ Acceptance: consistent appearance across documented supported view ranges; infer
 
 ## v0.7 — Procedural stylized 3D
 
+- [ ] Evaluate the optional [Forma geometry probe](references/forma.md) against Blender; adapter added, real engine and VRM integration unverified.
+
 - [ ] Generate reusable stylized body, face, hair and clothing meshes.
 - [ ] Add parametric proportions, toon materials, UVs, rigging and expression morphs.
 - [ ] Produce comparable reference-pose renders and motion samples.
