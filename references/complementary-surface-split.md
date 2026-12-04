@@ -1,0 +1,3 @@
+# Complementary Triangle Surface Split
+
+Use a signed scalar value at each vertex to separate one connected triangle surface into two without reshaping. Nodes on each crossed edge are reused, and continuous attributes such as UVs are interpolated. Test that split triangle areas sum to the starting area and that both pieces share their boundary coordinates. The returned surfaces are open; the helper does not cap them, segment texture pixels, infer hidden geometry, or interpolate discrete joint indices. Copy rigid binding or compute valid skinning in the caller. The test runner is `PYTHONPATH=scripts python -m unittest discover -s tests -p test_split_surface.py`.
