@@ -17,3 +17,5 @@ For Paper VRM, inspect elbow close-ups, cuff movement and skirt or shorts overla
 For a speech deliverable, run the [full-body motion suite](references/motion-suite.md). It validates visible control changes and packages the final voice and motion checks in one MP4.
 
 For experimental volumetric geometry only, see the [Forma probe](references/forma.md). Use it only with a reviewed local executable; do not replace the current VRM path or claim validated geometry without real engine and visual checks.
+
+For a reference-led 3D face edit, follow the [portrait and tracked-expression review](references/portrait-review.md). Keep one baseline registration; inspect the pigment mask and the unmarked renders. For changes near skinned seams or limbs, use the [boundary and VRMA checks](references/avatar-deformation.md) and replay identical motion on both avatars.

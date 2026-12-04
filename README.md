@@ -27,9 +27,11 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 | Layered / relief / multi-view sprite | 2.5D depth and limited view changes |
 | Paper VRM | Guided continuous meshes for 2-, 4- and 6-head proportions, plus a narrated four-head expression and speech review. [Joint suite and replay](references/paper-joints.md) · [Four-head speech review](references/paper-vrm.md). |
 | Stylized / full 3D VRM | Volumetric characters and motion reuse |
-| Forma (experimental) | [Optional rigid geometry probe](references/forma.md); real engine and VRM integration not yet verified. |
+| Forma (experimental) | [Optional rigid geometry probe](references/forma.md); pinned WASM CLI and matched synthetic Blender imports tested. |
 
 Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.
+
+For an illustrated 3D portrait, use the [locked-camera portrait review](references/portrait-review.md). For rig and clothing changes, see [seam checks and shared walk/run clips](references/avatar-deformation.md).
 
 ## Workflow
 

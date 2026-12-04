@@ -99,7 +99,8 @@ Acceptance: consistent appearance across documented supported view ranges; infer
 
 ## v0.7 — Procedural stylized 3D
 
-- [ ] Evaluate the optional [Forma geometry probe](references/forma.md) against Blender; adapter added, real engine and VRM integration unverified.
+- [x] Compare the pinned [Forma geometry probe](references/forma.md) with matched Blender primitives on synthetic rigid parts. Expressive head topology and deformable clothing remain open.
+- [x] Add a [fixed-camera portrait review](references/portrait-review.md) with optional visible-pigment diagnostics and [source-rig gait and seam checks](references/avatar-deformation.md). Visual acceptance and target-avatar retargeting still require rendered checks.
 
 - [ ] Generate reusable stylized body, face, hair and clothing meshes.
 - [ ] Add parametric proportions, toon materials, UVs, rigging and expression morphs.

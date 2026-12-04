@@ -1,0 +1,13 @@
+{
+  "art_eyes": [[56, 50], [104, 50]],
+  "baseline_eyes": [[112, 100], [208, 100]],
+  "eye_boxes": {
+    "screen_left": [82, 82, 142, 118],
+    "screen_right": [178, 82, 238, 118]
+  },
+  "pigment": {
+    "hue_degrees": [335, 20],
+    "min_saturation": 0.55,
+    "min_value": 0.30
+  }
+}
