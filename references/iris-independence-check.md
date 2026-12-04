@@ -1,0 +1,5 @@
+# Check that iris movement is not baked eye paint
+
+At a fixed camera and truly static head, render neutral, looking left, looking right, and again with only the iris meshes hidden. Use lossless RGBA renders and leave upper lashes and surrounding surfaces visible. Fix eye boxes per view and use a character-appropriate iris pigment mask from the existing portrait tool. Repeat at other views when exposing a duplicate side projection is a risk.
+
+Run `python scripts/iris_independence_check.py manifest.json`: the manifest uses four relative PNG paths (`neutral`, `left`, `right`, `hidden`), `eye_boxes` (list of viewport crop rectangles), and `pigment` in the existing portrait-review format. Nonzero horizontal displacement under fixed head pose is evidence that iris pixels moved; zero hidden pigment supports that the corresponding color is not still painted underneath. Use per-eye results and actual renders, including intermediate blink and independent winks, to catch transient occlusion and seams. This does not prove tracked gaze, arbitrary poses or pigment that fails the chosen mask.
