@@ -101,7 +101,7 @@ try {
       bend.setFromAxisAngle(axis, state.hair?.[name] ?? 0);
       joint.quaternion.copy(rest).multiply(bend);
     }
-    for (const preset of presets) manager.setValue(preset, Number(state.expressions?.includes(preset) ?? false));
+    for (const preset of presets) manager.setValue(preset, state.expressionWeights?.[preset] ?? Number(state.expressions?.includes(preset) ?? false));
     vrm.update(0);
     scene.updateMatrixWorld(true);
   }

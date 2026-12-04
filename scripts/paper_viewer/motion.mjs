@@ -1,6 +1,18 @@
 const TAU = 2 * Math.PI;
 export const vowels = { a: "aa", i: "ih", u: "ou", e: "ee", o: "oh" };
 
+// Smooth inside measured audio timing, without opening on pause or devoiced vowels.
+export function speechWeights(time, phonemes) {
+  const phone = phonemes.find(p => p.start <= time && time < p.end);
+  const viseme = phone && Object.hasOwn(vowels, phone.phoneme) ? vowels[phone.phoneme] : undefined;
+  if (!viseme) return {};
+  const span = phone.end - phone.start;
+  const attack = Math.min(.034, .40 * span);
+  const release = Math.min(.045, .43 * span);
+  const ramp = Math.max(0, Math.min(1, (time - phone.start) / attack, (phone.end - time) / release));
+  return { [viseme]: Math.sin(ramp * Math.PI / 2) ** 2 };
+}
+
 export function fullBody(progress) {
   const amplitude = Math.sin(Math.PI * progress) ** 2;
   const beat = Math.sin(TAU * 2 * progress);
@@ -63,10 +75,10 @@ export function motionState(phase, frame, fps, voice, speechLead) {
   }
   if (phase.id === "speech") {
     const time = t - speechLead;
-    const phone = voice.phonemes.find(item => item.start <= time && item.end > time)?.phoneme;
-    const viseme = vowels[phone];
+    const expressionWeights = speechWeights(time, voice.phonemes);
     return { angles: { head: time > 0 ? .045 * Math.sin(time * 3) : 0 },
-      expressions: viseme ? [viseme] : [] };
+      expressions: Object.keys(expressionWeights).filter(name => expressionWeights[name] > 0),
+      expressionWeights };
   }
   return { turn: TAU * progress };
 }
