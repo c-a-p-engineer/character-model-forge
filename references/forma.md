@@ -1,46 +1,47 @@
 # Experimental Forma geometry backend
 
-Status: adapter implemented and exercised on synthetic geometry using the pinned WASM CLI. See the Blender comparison below. Native CLI execution and deformable character fidelity remain untested. This is an opt-in probe for v0.7, not a replacement for the existing Paper VRM or Blender workflow.
+This is an **opt-in probe** for rigid shapes, not the default Forge workflow. The probe now defaults to [Forma v0.4.5 at its reviewed commit](https://github.com/wrong-nebula/forma/tree/afa9ca56b33616542f741b6ebda256ad27cc92d1), with v0.4.0 retained for matched comparison. It neither installs Forma nor uses it on user assets.
 
-## Upstream and prerequisites
+## Provenance and prerequisites
 
-- [Forma source, pinned revision](https://github.com/wrong-nebula/forma/tree/4bbf2e2c2a538f0525b4f04617d4bcae69854d07), CLI version 0.4.0.
-- [MIT license](https://github.com/wrong-nebula/forma/blob/4bbf2e2c2a538f0525b4f04617d4bcae69854d07/LICENSE). No upstream code or binary is vendored here.
-- The CLI flags and Cargo.lock were inspected. The native CLI depends on the local core and language crates and serde_json. Maintenance, transitive licenses, advisories, executable behavior and Codex Cloud compatibility still require review before adoption.
-- Use a reviewed local binary built from the pinned revision in an isolated CPU environment, with the existing Forge Python/Pillow environment. Do not install automatically, use unpinned npx, or process private/untrusted source files with this experiment. The adapter records the executable hash and expected source; a version string alone does not prove binary provenance.
+- Node.js 24 or newer, the Forge Python/Pillow environment, and an explicitly acquired checkout at the exact pinned commit. Use its `bin/forma.mjs` directly, not a global npx install or a native executable with the same version string.
+- The adapter hashes all selected execution artifacts (entry point, imported loaders/bridge, package metadata used by the entry point, and WASM) before execution. Both audited WASM modules have no imports. The fixed commands use the Node permission model, grant read access to the checkout and bounded read/write to the new output directory only, do not permit child processes, and pass a minimal environment. This is a bounded local smoke runner, not a security audit of all upstream functionality.
+- v0.4.5 is **GPL-3.0-or-later** upstream. Forge ships no upstream source, binary or WASM; the external tool is acquired separately. The older pinned v0.4.0 had an MIT license. No new required Forge dependency.
 
-After reviewing the upstream source and dependencies, a prospective build command in its checkout is:
-
-```sh
-git checkout --detach 4bbf2e2c2a538f0525b4f04617d4bcae69854d07
-cargo build --locked --release -p forma-cli
-```
-
-## Reproduce the probe
+## Reproduce
 
 ```sh
-python scripts/forma_probe.py --forma /path/to/forma --case head output/forma-head
-python scripts/forma_probe.py --forma /path/to/forma --case prop output/forma-prop
+git clone --depth 1 --branch v0.4.5 https://github.com/wrong-nebula/forma.git /path/to/forma-v045
+git -C /path/to/forma-v045 rev-parse HEAD  # afa9ca56b33616542f741b6ebda256ad27cc92d1
+python scripts/forma_probe.py --forma /path/to/forma-v045/bin/forma.mjs --case prop output/forma-prop
+python scripts/forma_probe.py --forma /path/to/forma-v045/bin/forma.mjs --case pixel-pin output/forma-pin
+python scripts/forma_probe.py --forma /path/to/forma-v040/bin/forma.mjs --revision 0.4.0 --case prop output/forma-old-prop
 ```
 
-The synthetic head is an ellipsoid and the prop is a through-hole block. These are shape probes, not reference-derived characters. Each run uses a fresh directory, fixed DSL input, strict evaluation, a bounded local CLI invocation, GLB header/mesh-declaration checks and PNG decoding. Outputs include model.forma, model.glb, preview.png, stdout.txt, stderr.txt and report.json after smoke checks pass. Review the actual four-view preview and independently validate GLB topology before accepting geometry. A smoke pass is not a visual or VRM pass.
+The fixed cases are a head blockout, a through-hole block, an annulus and a simple two-hole pixel accessory. Use a fresh output directory. Each verified run writes the source, GLB, four-view PNG, observed output and provenance.
 
-## Promotion criteria
+## Matched comparison (Linux CPU, Node 24.22.3)
 
-Compare Forma and Blender on matched geometry (head, hair blockout, rigid prop, garment shell) with identical dimensions, camera views and CPU resource limits. Record wall time, mesh integrity, triangle count, source fidelity, UV suitability and import behavior. For deforming body parts, require appropriate edge loops and test the existing joint/motion suite after skinning. GLB export is not VRM export; humanoid bones, weights, expressions, toon materials and VRM metadata remain downstream responsibilities. Do not change the existing default backend until positive results demonstrate a meaningful benefit without regression.
+Nine separately launched runs per case and version, interleaved in fixed randomized order, identical Forma source, strict evaluate + GLB + PNG. Wall-clock medians include process startup, WASM and render. Separate Blender 4.3.2 import and positional-weld audit found no non-manifold edges in any of the six outputs. Each matched pair preserved bounding dimensions and genus. The pin had 84 triangles on each release.
 
-No GitHub Actions or external services are required for this probe.
+|Case|Old wall ms|New wall ms|Old GLB bytes|New GLB bytes|
+|---|---:|---:|---:|---:|
+|Through-hole block|183.8|147.4|16,704|5,304|
+|Ring|129.5|154.2|28,588|8,476|
+|Pixel accessory|116.9|137.1|10,020|4,188|
 
-## Pinned WASM CLI and Blender CPU comparison
+The new release shrank GLBs in this suite; the end-to-end speedup was **not uniform**. The upstream kernel timing measures a different workload. Keep Forma as an optional tool for rigid accessories and use Blender/VRM workflows for articulated geometry, UVs, expressions and skinning. A positional-weld audit is not proof of deformation suitability, and an accessory GLB is not a rigged VRM attachment.
 
-The upstream checkout at the revision above includes an offline Node CLI and a checked-in WASM engine. The two synthetic adapter cases ran with that CLI on Linux x86-64. Read bin/forma.mjs and lib/index.mjs, verify the commit, inspect the WASM imports and hash all three files. The probe's binary_sha256 identifies the JS entry point in this configuration. The observed WASM SHA-256 was 2040379bd0758a91a57480d25c928bf42f6717cc440bd443aefc9461aed2781f with an empty module import list. Node used no additional npm packages. The native Cargo build and its transitive dependencies were not exercised. The library and its bundled CLI carry the pinned repository's MIT license.
+## Historical v0.4.0 WASM and Blender comparison
+
+The upstream checkout at revision `4bbf2e2c2a538f0525b4f04617d4bcae69854d07` includes an offline Node CLI and a checked-in WASM engine. The two synthetic adapter cases ran with that CLI on Linux x86-64. Read bin/forma.mjs and lib/index.mjs, verify the commit, inspect the WASM imports and hash all three files. The probe's binary_sha256 identifies the JS entry point in this configuration. The observed WASM SHA-256 was 2040379bd0758a91a57480d25c928bf42f6717cc440bd443aefc9461aed2781f with an empty module import list. Node used no additional npm packages. The native Cargo build and its transitive dependencies were not exercised. The library and its bundled CLI carry the pinned repository's MIT license.
 
 Use a new output directory. The following Blender audit also expects a third synthetic ring for the rigid accessory example.
 
 ```sh
 cli=/path/to/pinned/forma/bin/forma.mjs
-python scripts/forma_probe.py --forma "$cli" --case head study/head
-python scripts/forma_probe.py --forma "$cli" --case prop study/prop
+python scripts/forma_probe.py --forma "$cli" --revision 0.4.0 --case head study/head
+python scripts/forma_probe.py --forma "$cli" --revision 0.4.0 --case prop study/prop
 mkdir -p study/hinge
 printf '%s\n' 'hinge = cyl(0.12, 0.05) | cut(cyl(0.04, 0.10))' > study/hinge/model.forma
 node "$cli" eval --strict --json --out study/hinge/model.glb --render study/hinge/preview.png study/hinge/model.forma
