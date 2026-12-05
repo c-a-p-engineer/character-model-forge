@@ -1,0 +1,12 @@
+<meta charset=utf-8>
+<script type=module>
+import * as T from '../scripts/paper_viewer/node_modules/three/build/three.module.js';
+import {makeClayCoverageMaterial} from '../scripts/paper_viewer/clay_coverage.mjs';
+const scene=new T.Scene(), c=new T.OrthographicCamera(-1,1,1,-1,.1,10);c.position.z=3;
+const r=new T.WebGLRenderer({alpha:true,preserveDrawingBuffer:true,antialias:false});r.setSize(128,128);r.setClearColor(0,0);
+scene.add(new T.AmbientLight(0xffffff,4));
+const texture=new T.DataTexture(new Uint8Array([255,0,0,255,0,255,0,0]),2,1);texture.needsUpdate=true;
+const m=new T.MeshBasicMaterial({map:texture,alphaTest:0.5});const obj=new T.Mesh(new T.PlaneGeometry(2,2),m);scene.add(obj);
+function px(){r.render(scene,c);const gl=r.getContext(),a=new Uint8Array(4),b=new Uint8Array(4);gl.readPixels(30,64,1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);gl.readPixels(98,64,1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);return [Array.from(a),Array.from(b)];}
+const base=px();obj.material=makeClayCoverageMaterial(T,m,0x808080);const clay=px();obj.material=new T.MeshStandardMaterial({color:0x808080});const naive=px();window.result={base,clay,naive};
+</script>
