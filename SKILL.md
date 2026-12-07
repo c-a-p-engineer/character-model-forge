@@ -21,3 +21,10 @@ For a speech deliverable, run the [full-body motion suite](references/motion-sui
 For experimental volumetric geometry only, see the [Forma probe](references/forma.md). Use it only with a reviewed local executable; do not replace the current VRM path or claim validated geometry without real engine and visual checks.
 
 For a reference-led 3D face edit, follow the [portrait and tracked-expression review](references/portrait-review.md). Keep one baseline registration; inspect the pigment mask and the unmarked renders. For changes near skinned seams or limbs, use the [boundary and VRMA checks](references/avatar-deformation.md) and replay identical motion on both avatars.
+
+## Handoff gate for a volumetric VRM
+
+- Inspect the silhouette in more than one view before detailing. For rigid shells, keep one continuous exterior per moving segment and check [recesses and panel transitions](references/design-load-bearing-shell-visual-language.md). Treat a material comparison separately: hold model, pose, color (when comparing shaders), camera and lighting fixed.
+- Reload the delivered VRM in an independent runtime. Check [T-pose, elbow and hand orientation](references/continuous-rigid-limbs-motion-gates.md) with the runtime's neutral, arm-down and grip poses. Validate the actual authors and avatar permission in the same file. A successful Blender preview or glTF validation does not establish that retargeted idle poses behave correctly.
+- For any supplied walk, run or jump, sample contact, swing or flight, and landing where applicable. Compare [stance drift, floor clearance and unwanted shell contact](references/foot-plant-drift-gate.md) independently. Record which motions were verified in the exported runtime versus Blender only; do not claim universal collision safety.
+- Hand off the versioned VRM, editable source or rebuild steps, and a visual check. Label motion separately as an authoring clip, separate VRMA or preview video; a video is not animation inside the VRM. Name any intended viewer that was not tested.
