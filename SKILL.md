@@ -19,3 +19,5 @@ For a speech deliverable, run the [full-body motion suite](references/motion-sui
 For experimental volumetric geometry only, see the [Forma probe](references/forma.md). Use it only with a reviewed local executable; do not replace the current VRM path or claim validated geometry without real engine and visual checks.
 
 For a reference-led 3D face edit, follow the [portrait and tracked-expression review](references/portrait-review.md). Keep one baseline registration; inspect the pigment mask and the unmarked renders. For changes near skinned seams or limbs, use the [boundary and VRMA checks](references/avatar-deformation.md) and replay identical motion on both avatars.
+
+To compare one VRMA clip on two VRM 1.0 humanoids, use the [VRM Motion Transfer skill](skills/vrm-motion-transfer/SKILL.md) for synchronized playback and ankle, knee and wrist measurements. Mesh contact still requires a separate visual or geometry check.

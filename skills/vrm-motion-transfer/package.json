@@ -1,0 +1,1 @@
+{"name":"forge-vrm-motion-transfer","version":"0.1.0","private":true,"type":"module","dependencies":{"@pixiv/three-vrm":"3.6.0","@pixiv/three-vrm-animation":"3.6.0","three":"0.180.0"}}
