@@ -12,6 +12,8 @@ description: Generate and validate an editable character model from a reference 
 5. Open the comparison, pose sheets, and decoded demo frames. Inspect silhouette, seam contours, overlaps, face and clothing in motion. Reject a visually broken candidate even if the numbers pass. Use [quality checks](references/quality.md) to trace the defect to ownership, pivot, depth order or underpaint.
 6. Change one class of parameters at a time and write to a new directory. Keep the best valid run. As a starting budget, allow three focused annotation retries after the first candidate and stop once the intended motion passes both scored and visual gates. Record unsupported criteria, output paths, dependencies and the regeneration command.
 
+By default, new VRM 1.0 exports are author-only for avatar use (`VRMC_vrm.meta.avatarPermission = "onlyAuthor"`). Verify that output metadata lists the actual model authors supplied or approved by the user, not the tool or operator by assumption. Use `--author NAME` for custom Paper VRM rigs (repeat for co-authors). Keep commercial use, modification, and redistribution separate from avatar permission; do not broaden those terms by inference. See the [output policy](README.md#license).
+
 For Paper VRM, inspect elbow close-ups, cuff movement and skirt or shorts overlaps together with the joint report. Local coverage and edge colors can change when parts legitimately occlude one another. Use the same pose suite when comparing iterations and treat normalized rest pose and posed reference fidelity as separate observations.
 
 For a speech deliverable, run the [full-body motion suite](references/motion-suite.md). It validates visible control changes and packages the final voice and motion checks in one MP4.

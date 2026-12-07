@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rig import Renderer, local_png, write_json
 import paper_joints as joints
 
+DEFAULT_AVATAR_PERMISSION = "onlyAuthor"
 HEIGHT = 1.6
 DEPTH_STEP = .00014
 ADDON = "VRM_Addon_for_Blender-release"
@@ -32,7 +33,7 @@ REQUIRED = {"hips", "spine", "head"} | {
 }
 
 
-def skeleton(renderer, legacy):
+def skeleton(renderer, legacy, authors):
     parts = {part["id"]: part for part in renderer.parts}
     pivot = {name: part["pivot"] for name, part in parts.items()}
     width, height = renderer.rig["canvas"]
@@ -109,9 +110,10 @@ def skeleton(renderer, legacy):
             assignment.node.bone_name = name.value
     vrm.meta.vrm_name = renderer.rig["id"] + " — Paper VRM"
     vrm.meta.version = "0.1"
-    vrm.meta.authors.add().value = "Character Model Forge"
+    for author in authors:
+        vrm.meta.authors.add().value = author
     vrm.meta.references.add().value = "https://github.com/c-a-p-engineer/character-model-forge"
-    vrm.meta.avatar_permission = "onlySeparatelyLicensedPerson"
+    vrm.meta.avatar_permission = DEFAULT_AVATAR_PERMISSION
     vrm.meta.allow_redistribution = False
     vrm.meta.modification = "allowModification"
     return rig, mapping, world, source_pivot, shoulders, hair_path
@@ -270,7 +272,7 @@ def expression_art(renderer, reference, temp, rig, world):
               "head", world, preset)
 
 
-def finish_glb(raw, final):
+def finish_glb(raw, final, authors):
     """Make alpha handling and source colors independent of viewer lighting."""
     buffer = raw.read_bytes()
     magic, version, size, json_size, chunk = struct.unpack_from("<4sIII4s", buffer)
@@ -278,6 +280,13 @@ def finish_glb(raw, final):
         raise ValueError("Unexpected GLB structure")
     gltf = json.loads(buffer[20:20 + json_size])
     vrm = gltf["extensions"]["VRMC_vrm"]
+    metadata = vrm["meta"]
+    # The add-on can omit settings equal to the spec default. Keep this one explicit.
+    if metadata.get("avatarPermission", DEFAULT_AVATAR_PERMISSION) != DEFAULT_AVATAR_PERMISSION:
+        raise ValueError("Export did not retain the author-only avatar permission")
+    if metadata.get("authors") != authors:
+        raise ValueError("Export did not retain the supplied model authors")
+    metadata["avatarPermission"] = DEFAULT_AVATAR_PERMISSION
     bones = vrm["humanoid"]["humanBones"]
     if vrm["specVersion"] != "1.0" or not REQUIRED <= bones.keys():
         raise ValueError("Export did not contain the required VRM 1.0 humanoid mapping")
@@ -352,7 +361,12 @@ def main():
     for name in ("model", "addon_dir", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--legacy", action="store_true")
+    parser.add_argument("--author", action="append", required=True,
+                        help="Actual model author credit. Repeat for co-authors.")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    authors = [name.strip() for name in args.author]
+    if not all(authors):
+        parser.error("--author must not be blank")
     output = args.output.resolve()
     renderer = Renderer(args.model.resolve())
     if args.legacy and renderer.rig["id"] != "blonde-red-eyes-4heads":
@@ -362,7 +376,7 @@ def main():
     addon = addon_utils.enable(ADDON, default_set=True)
     if bpy.app.version != (4, 3, 2) or not addon or tuple(addon.bl_info["version"]) != (4, 10, 5):
         raise RuntimeError("Expected Blender 4.3.2 and VRM Add-on 4.10.5")
-    rig, mapping, world, pivot, shoulders, hair_path = skeleton(renderer, args.legacy)
+    rig, mapping, world, pivot, shoulders, hair_path = skeleton(renderer, args.legacy, authors)
     reference, _ = renderer.render({})
     reference.save(output / "reference.png")
     with tempfile.TemporaryDirectory() as directory:
@@ -402,7 +416,7 @@ def main():
                                           armature_object_name=rig.name, export_only_selections=True)
         if result != {"FINISHED"} or not raw.is_file():
             raise RuntimeError(f"VRM export failed: {result}")
-        meshes, bones = finish_glb(raw, output / "paper-avatar.vrm")
+        meshes, bones = finish_glb(raw, output / "paper-avatar.vrm", authors)
     reference_joints = {bone.name: [bone.head_local.x, bone.head_local.z, -bone.head_local.y]
                         for bone in rig.data.bones}
     def probe(point):
@@ -428,6 +442,7 @@ def main():
 
     write_json(output / "export.json", {
         "blender": bpy.app.version_string, "vrm_addon": "4.10.5", "vrm_version": "1.0",
+        "avatar_permission": DEFAULT_AVATAR_PERMISSION, "authors": authors,
         "source": renderer.rig["source"], "humanoid_bones": bones, "skinned_meshes": meshes,
         "height_of_source_canvas_m": HEIGHT, "depth_step_m": DEPTH_STEP,
         "rest_pose": "VRM Add-on normalized rest pose", "alpha_cutoff": .42,

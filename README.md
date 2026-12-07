@@ -81,3 +81,5 @@ The [blonde/red-eyes reference set](examples/fixtures/blonde-red-eyes/README.md)
 ## License
 
 Project code and documentation are licensed under the [MIT License](LICENSE). Third-party assets, model weights, dependencies, and user-supplied reference images remain subject to their own terms. Generated assets are not automatically relicensed under MIT.
+
+**New VRM 1.0 output:** only the model authors may use it as an avatar by default (`VRMC_vrm.meta.avatarPermission: "onlyAuthor"`). Pass the actual model author credit with `--author NAME` for a custom Paper VRM rig; repeat it for each co-author. The built-in test guides retain their existing project attribution. Do not infer authorship from the tool name or generator. Commercial use, modification, and redistribution are separate settings, unchanged by this avatar-use default. Existing exported files are not changed automatically. [VRM 1.0 metadata specification](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/meta.md#metaavatarpermission)
