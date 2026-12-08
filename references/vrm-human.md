@@ -1,0 +1,20 @@
+# Human and anime-style VRM modeling
+
+Use with the [shared VRM checks](vrm-workflow.md). This is a modeling and review workflow, not a promise that Forge can generate a finished original human from one image. The adaptation checks below were exercised on volumetric avatars; the head-first original-build route is a recommended starting experiment, not a completed original-human fixture.
+
+## Construct identity before production detail
+
+- For a new build, block out the head first. Approve a clay front / 30–45° / profile comparison at a locked camera, then make one neutral and one smiling test before committing to body, wardrobe and motion. Judge the eye–nose–chin spacing, cheek and jaw roll, skull behind the face and the neck attachment from several angles. Keep one style and silhouette at a time so changes can be judged.
+- For a permitted base adaptation, examine the **actual mesh topology and rest rig**, not only screenshots. Map body vs head proportions, eyelid / iris / white layers, hair attachment, skin weights, facial morphs and cut seams. Use the matched base as an anatomy or deformation reference, not as a source of permanent universal measurements. Keep attribution, base lineage and adaptation permissions visible.
+- Build/check the skull in isolation before the hair. Then block the exterior silhouette, the fringe and the lining as distinct volumes. Use fewer broad locks first; add thinner tapered ends and spring chains only when the bald-head and three-quarter checks pass. Do not bend real 3D geometry to individually satisfy inconsistent turnarounds. Review fringe occlusion and pink/colored underlayers in oblique views; a pasted-on spot often means the wrong underlying volume, not wrong pigment.
+- Treat eyelids and globe depth together: close over the globe instead of translating the iris arbitrarily. Check the upper lid, lash orientation, white of the eye and iris together in neutral, lateral gaze, blink and wink. Use [portrait review](portrait-review.md) for fixed-camera registration, sculpt/morph and texture diagnostics.
+
+## Fit actual garments, not color regions
+
+- Keep skin, underlayer and outer garment separate. Establish ease at the side and back and a real front opening with facing; a colored strip on a body-conforming surface seldom reads as a jacket. Decide **where** volume gathers (shoulders/sleeves vs cuffs) before palette. Use an oblique/profile clay review: if the jacket still outlines the body part underneath, revise its panels or drape rather than inflate the same silhouette again.
+- For a neckline, shape the front and back openings separately. Cut the mesh rather than paint a cutout. At new edges interpolate UVs, normals and joint influence weights, truncate/normalize per the target runtime, and add an appropriate binding or return. Check skin, straps and lining through the cut; inspect raised arm, neck turn and a running pose, not only rest.
+- When changing overall body shape, use a coherent deformation on body, covered underlayers and attached clothes as needed. Rest shape, normals and positional morphs must stay consistent; use the formula in [portrait review](portrait-review.md). Adjust clothing ease separately after shape lands. Baked motion and skin weights do not excuse a visible collision. [Deformation review](avatar-deformation.md) owns seam and motion checks.
+
+## Cel shading and acceptance
+
+Compare Clay, Unlit and the exported MToon materials in the same pose and light. Set broad light/shadow shapes and thin, selective contour lines before adding detail. Face, hair and fabric need different thresholds; match face/neck skin and avoid outlining every clothing primitive (duplicate lines can look like a split seam). Test front and oblique face close-ups through neutral, blink, smile, wink and a few vowels, then use the common motion checks required by the delivery. Record material settings in the VRM, and identify lighting or framing that only exists in the preview. Do not describe a renderer-specific trick as VRM-portable. [MToon 1.0 specification](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_materials_mtoon-1.0/README.md)

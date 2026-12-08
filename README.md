@@ -31,7 +31,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 
 Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.
 
-For an illustrated 3D portrait, use the [locked-camera portrait review](references/portrait-review.md). For rig and clothing changes, see [seam checks and shared walk/run clips](references/avatar-deformation.md).
+For VRM work, start at the [shared workflow and subject routes](references/vrm-workflow.md): choose the backend and then the human, rigid robot, or mascot guidance. Existing portrait, seam and motion tools are linked only where relevant.
 
 ## Workflow
 
