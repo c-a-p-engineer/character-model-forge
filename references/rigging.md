@@ -11,3 +11,13 @@ The guide belongs beside the immutable PNG. The build verifies its Git blob iden
 - Preserve the source asset and keep results in new directories. Production use of new sources requires their own confirmed asset rights.
 
 See the complete [4-head guide](../examples/fixtures/blonde-red-eyes/rig-4heads.json) for 14 parts, five motion segments, and the shape and translation conventions.
+
+## When a cutout is no longer enough
+
+Use independently drawn or generated parts for deformable full-body rigs when the intended range exposes areas missing in the input. The guided CLI above does not generate these parts or solve true mesh deformation. Keep a cutout as the visual baseline, not as proof that the full rig works.
+
+1. Register every part to the same neutral canvas before rigging. Compare a neutral reassembly to the reference with an overlay: align the head and body, then check the eyes, shoulders, wrist and ankle positions, garment hems and shoe sizes. Keep the neutral origin plus each part's crop offset. Do not scale parts individually to conceal mismatches between generated sheets.
+2. Draw hidden surfaces that will become visible. Keep hair, brows, sclera, iris, eyelids, mouth, limbs and garments independent where the motion requires it. For a crossing layer, split the occluder instead of pinning the limb to one side of it: rear sleeve → upper arm → front sleeve; rear leg opening → leg → front hem; sole or rear strap → foot → front strap, as the design calls for. Include the concealed shoulder and underarm. Keep a separate shirt print attached to the same garment deformation, not to the chest or screen.
+3. Anchor the limb at the anatomical joint and an animated hair lock at its root. Let its tip lag and settle. Parent hair accessories to their owning lock or head surface; keep the torso and shoulders independent of the head. For a slight head turn, coordinate features, the contour and hair parallax; do not scale the whole face or resize the iris for a blink. Keep eyebrow expression separate from gaze.
+4. Check hair alpha over light and dark backgrounds and at the final output size. Distinguish an intended fine highlight from a matte fringe: semi-transparent edge pixels can still carry the backdrop color. Fix the edge without stripping intentional strands.
+5. Decode the delivery clip and inspect both extremes and in-between frames: arm down → hand by head → down; step and knee bend; gaze plus blink; speaking; hair and accessory follow-through. Require stable shoulders during head motion, no duplicate source features or exposed holes, and preservation of the neutral design. Label the supported turn range and any manually inferred artwork.
