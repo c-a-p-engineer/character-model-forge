@@ -13,6 +13,7 @@ Use this page for VRM work. Select **how the asset is built** separately from **
 
 - **Flat illustration / deliberate 2.5D result:** [continuous Paper VRM backend](paper-joints.md). Use its representative joint suite and [expression / speech preview](paper-vrm.md) when requested. Check alternate angles only within the supported look; Paper VRM is not a volumetric reconstruction.
 - **Volumetric edit or original 3D mesh:** take the subject guide below. Use an existing permitted base or a dedicated modeling path as appropriate; Forge does not provide a proven turnkey original-human generator. [Deformation and walk/run](avatar-deformation.md) owns weight, seam and locomotion utilities; [ortho silhouettes](ortho-silhouette-qa.md) owns the aligned geometry comparison.
+- **Experimental organic blockout:** [CPU implicit sculpting](sculpting.md) compares hard/smooth union and coarse/fine sampling on a static mascot. Select only for organic transitions before topology/rigging; not a turnkey VRM or image reconstruction path.
 - **Experimental rigid geometry:** [Forma probe](forma.md) only when its independent output can be compared and its runtime is reviewed. Do not put it on the default path.
 - **Only retargeting or comparing motion:** [VRM Motion Transfer](../skills/vrm-motion-transfer/SKILL.md) owns synchronized VRMA replay and joint metrics. Keep the same clip bytes and timestamps. It is not a character builder or automatic mesh-interference test.
 
