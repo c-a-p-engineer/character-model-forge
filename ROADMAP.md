@@ -99,6 +99,7 @@ Acceptance: consistent appearance across documented supported view ranges; infer
 
 ## v0.7 — Procedural stylized 3D
 
+- [x] Run an optional [CPU implicit sculpt probe](references/sculpting.md): synthetic mascot, hard/smooth union, coarse/fine sampling, GLB reload and fixed-view clay comparison. This verifies static shell generation only; human fidelity, retopology, skinning and VRM export remain open.
 - [x] Compare the pinned [Forma geometry probe](references/forma.md) with matched Blender primitives on synthetic rigid parts. Expressive head topology and deformable clothing remain open.
 - [x] Add a [fixed-camera portrait review](references/portrait-review.md) with optional visible-pigment diagnostics and [source-rig gait and seam checks](references/avatar-deformation.md). Visual acceptance and target-avatar retargeting still require rendered checks.
 
