@@ -19,7 +19,7 @@ Use this page for VRM work. Select **how the asset is built** separately from **
 
 ## Reference-led volumetric build and critic loop
 
-Use for original volumetric builds and substantial shape reconstruction, not minor edits or 2D work. Retain the subject-specific and delivery gates.
+For original art → actual 3D, start at [reference-led 3D modeling](reference-led-modeling.md) for the source hierarchy, appearance acceptance and delivery record; use the steps below for implementation and add only the VRM checks the deliverable requires. A static volumetric GLB need not acquire a rig, expression set, or VRM metadata.
 
 1. Select by shape and runtime: dimensioned procedural geometry for rigid parts; compare implicit sculpture, permitted base adaptation or an optional reviewed image-to-mesh generator for organic shapes. Hybrid builds are valid. Generator output is a candidate, not rig-ready. No mandatory GPU, paid API or unreviewed package.
 2. Measure before modeling. Prefer separate, aligned orthographic front, profile and rear images with matching pose and scale, no obscuring props. Label view direction, verify rear is not a duplicate front. Record source hashes, units, silhouette ratios, landmarks, part extents, attachment coordinates and tolerances in existing build guidance or build-local JSON. Separate observed 2D coordinates, derived ratios, supplied dimensions, inferred depth and unknowns; do not invent physical units from uncalibrated art. Resolve conflicting views by documented priority or clarification for material ambiguity.
