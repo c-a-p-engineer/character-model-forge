@@ -4,6 +4,8 @@ Use with the [shared VRM checks](vrm-workflow.md). These modeling decisions appl
 
 ## Rigid robot or mecha
 
+For a new build or shape revision, start with [procedural mechanical modeling](robot-procedural-modeling.md). The checks below supplement that route for VRM and runtime motion.
+
 - Design a coherent shell around the core silhouette before adding trim or surface detail. Check the helmet, collar and shoulder clearance in side and oblique views. A plate should read as part of the shell or have an intentional visible joint; replacing thick overlays with an integrated section often improves both shape and clearance.
 - Place hinge axes and limits before polishing elbows, knees and wrists. When a surface is intentionally rigid, follow its owning bone; isolate bendable inserts from shell plates. In neutral, flex, walk/run and landing, inspect gaps and interference at panel extremes, rather than judging only the bone overlay.
 - Check palm vs dorsum and thumb on the index side in final runtime coordinates. Verify arm-down, open and grip after reload; bind pose and a positive wrist proxy do not prove the thumb is correctly mirrored. Distinguish intended fitted contact from intersections when reporting. Reuse [VRMA comparison](../skills/vrm-motion-transfer/SKILL.md) for motion isolation, not mesh clearance.

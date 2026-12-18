@@ -34,6 +34,8 @@ Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM re
 
 For original art → real 3D, start with [reference-led 3D modeling](references/reference-led-modeling.md). This lane covers static models, game assets, and rigged avatars, with separate acceptance checks for each use. It is a production and verification workflow, not a turnkey image-to-3D generator.
 
+For new rigid robots, mecha, or mechanical shape revisions, start with [procedural mechanical modeling](references/robot-procedural-modeling.md). It covers construction from purpose, parametric shells, joint and attachment checks, and verified exports. It is not a hardware design guide.
+
 For Paper VRM, VRM adaptation, and avatar-specific checks, use the [shared workflow and subject routes](references/vrm-workflow.md): choose the backend and then the human, rigid robot, or mascot guidance. Existing portrait, seam and motion tools are linked only where relevant.
 
 ## Workflow

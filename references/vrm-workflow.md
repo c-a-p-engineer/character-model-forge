@@ -39,7 +39,7 @@ Sources: Semichenko, *How to Make 3D in Blender With Claude: Full Setup, 13 Rule
 | Subject | Read |
 | --- | --- |
 | Human / anime-style human, including a human in a costume | [Human-avatar modeling](vrm-human.md). Open the portrait and deforming-garment references only for the requested changes. |
-| Robot / rigid segmented mechanical body | [Rigid and stylized subjects](vrm-stylized-subjects.md#rigid-robot-or-mecha): joint axes, shell clearance, hands and stance. |
+| Robot / rigid segmented mechanical body | [Procedural mechanical modeling](robot-procedural-modeling.md) first for new geometry; [rigid subject checks](vrm-stylized-subjects.md#rigid-robot-or-mecha) supplement it for hands and motion. |
 | Mascot / creature led by a non-human silhouette | [Rigid and stylized subjects](vrm-stylized-subjects.md#mascot-or-creature): shape language, expressive appendages and interaction. |
 
 For a hybrid, use the main subject and add only the checks for the exceptional part: e.g. a human face on a rigid body uses portrait review for the head and mechanical clearance for the limbs. Keep character-specific thresholds with the build, not in this shared page.
