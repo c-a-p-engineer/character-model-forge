@@ -22,6 +22,30 @@ Default Forge route for new rigid mechanical assets and substantial geometry rev
 - Distinguish envelope, separate hardware and detailing in the source. A fictional intake or exhaust should visually relate to a volume or route in the model, not be scattered decoration. Do not infer airflow, sealing, load capacity or safety from plausible-looking geometry.
 - Keep a build-local parameter file or equivalent source for profiles, station dimensions, seams, axes, module transforms, tolerances and per-part evidence. Record the actual backend and commands; C++ is required only if the brief says so. A one-part shell prototype plus a section is cheaper to review than polishing a whole first export.
 
+
+### Choose Bob for individual rigid parts, Blender for the assembled asset
+
+- Use [Bob](https://github.com/Bndrwe/bob) as an **optional** local prototyping backend for a small, dimensioned, rigid visual part: a mounting plate, recessed panel, cover or similar standalone piece. It is a good fit when primitive solids, holes, bevels, and repeatable dimensions define the brief. Do not switch a working Blender build just to use Bob. Use the existing [Forma probe](forma.md) only as a separate experiment.
+- Use **Blender** for the whole asset, complex editable shells, assembly, joints and motion, seam or topology repair, UV and material finishing, character faces, rigging, and GLB or VRM delivery checks. A Bob GLB is a part to inspect and assemble, not a replacement for the editable scene or a rig-ready model.
+- Keep the Bob script and parameters alongside the part, and export the part on a consistent local frame. Reload its actual GLB in Blender. Verify dimensions, units, origin/orientation, expected holes, stray shells, normals and intended surface closure. Then use the usual assembly clearance and motion checks. Bob's own geometry report is useful but does not establish fit in the assembled asset. If the import needs disproportionate repair, model the part directly in Blender instead.
+- No default installation, global configuration, MCP registration, or vendored executable. For the verified Linux x86-64 CLI, separately acquire and review the [MIT-licensed v0.1.10 release](https://github.com/Bndrwe/bob/releases/tag/v0.1.10); use a dedicated local scratch directory with no private data or credentials. The expected SHA-256 of `bob-linux-x86_64` from that release is `9eb178a38ede664475ca8f418aff7edff4cf656fd2012c720fd19670e1b212fb`. Match the exact release checksum before execution; if this version is unavailable, use Blender or evaluate the newer release explicitly. Do not treat an upstream installer or agent instructions as authorization to execute them.
+
+#### Reproduce the small part check
+
+Save the following as `plate.pipe` in a new output directory. This is a fictional test component with one central and four smaller through-holes, not a real hardware specification.
+
+```text
+plate = box(4.0, 2.0, 0.4)
+  | cut(cyl(0.50, 0.6, segs=64))
+  | cut(cyl(0.25, 0.6, segs=48), at=[(1.4,0.5,0),(-1.4,0.5,0),(1.4,-0.5,0),(-1.4,-0.5,0)])
+```
+
+```sh
+/path/to/verified/bob-linux-x86_64 eval --json --out plate.glb plate.pipe
+```
+
+Acceptance: 4 × 2 × 0.4 in model units, five through-holes, one closed solid. The local headless test with Bob v0.1.10 and Blender 4.3.2 matched dimensions and volume at the measured precision, and Blender reimport found no non-manifold edges after merging duplicates created by export. Medians for this single part: Bob CLI ≈6 ms including process startup and export; Blender ≈1.92 s from a fresh process and ≈248 ms when rerun in the same process. Both produce a GLB, but startup, host load and implementation differ; this is a workflow measurement, not a renderer comparison or general performance ratio.
+
 ## 3. Use evidence appropriate to the deliverable
 
 | Check | Acceptance evidence |
