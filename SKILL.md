@@ -13,3 +13,5 @@ description: Build, adapt and validate editable character models from original a
 6. Change one class of parameters at a time and write to a new directory. Keep the best valid run. For the guided 2D/Paper pipeline, allow three focused annotation retries as a starting budget after the first candidate and stop once the intended motion passes both scored and visual gates. Record unsupported criteria, output paths, dependencies and the regeneration command.
 
 For the guided 2D/Paper speech deliverable, use the [full-body motion suite](references/motion-suite.md). Volumetric face, garment and VRMA checks are routed by the shared VRM guide rather than being required for every model.
+
+For human or anime-style full-body walk, jog, run or gait transitions, apply the [human gait review](references/avatar-deformation.md#human-gait-review). Skip it for stills, bust-up rigs and non-human locomotion where the same support pattern does not apply.
