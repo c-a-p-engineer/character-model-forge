@@ -1,6 +1,6 @@
 ---
 name: character-model-forge
-description: Build, adapt and validate editable character models from original art, character sheets, or reference images. Use for volumetric 3D reconstruction (including static GLB), layered PNG rigs, Paper VRM, and rigged avatar work; select QA by intended use. Use the procedural mechanical route for rigid robot or mecha modeling, with or without reference art.
+description: Build, adapt and validate editable character models from original art, character sheets, or reference images. Use for volumetric 3D reconstruction (including static GLB), layered PNG rigs, Paper VRM, and rigged avatar work, including fitting head, hair and footwear to an existing body base; select QA by intended use. Use the procedural mechanical route for rigid robot or mecha modeling, with or without reference art.
 ---
 
 # Character Model Forge
@@ -16,5 +16,7 @@ description: Build, adapt and validate editable character models from original a
 6. Change one class of parameters at a time and write to a new directory. Keep the best valid run. For the guided 2D/Paper pipeline, allow three focused annotation retries as a starting budget after the first candidate and stop once the intended motion passes both scored and visual gates. Record unsupported criteria, output paths, dependencies and the regeneration command.
 
 For the guided 2D/Paper speech deliverable, use the [full-body motion suite](references/motion-suite.md). Volumetric face, garment and VRMA checks are routed by the shared VRM guide rather than being required for every model.
+
+When combining separate 3D character bases or fitting hair or footwear, use [modular avatar assembly](references/avatar-deformation.md#modular-avatar-assembly). Choose whether to join skin, bind an accessory, or fit a shell before modifying the mesh. Check the assembled character in motion, not just the neutral seam.
 
 For human or anime-style full-body walk, jog, run or gait transitions, apply the [human gait review](references/avatar-deformation.md#human-gait-review). Skip it for stills, bust-up rigs and non-human locomotion where the same support pattern does not apply.

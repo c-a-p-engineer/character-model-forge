@@ -6,6 +6,23 @@ The Paper VRM [motion suite](motion-suite.md) exercises the existing 2.5D backen
 
 Import `boundary_cycles(points, triangles)` and `align_cycle(moving, fixed)` from [paired_seam.py](../scripts/paired_seam.py). Work in a common **rest-space coordinate system**. The first function rounds coordinates to the requested decimal precision on a diagnostic copy, joins coincident positions for edge counting, and returns unique positions, an inverse vertex map and unbranched boundary cycles. Select the intended rings manually on each mesh. For equal sample counts, the second function finds the lowest squared-error cyclic correspondence, checking both orientations. Check distance, visually confirm the pairing and apply any edit to all original UV-split copies. Preserve UVs, normals and materials separately. The utilities return correspondences; they do not weld, fit unequal rings or transfer skin weights. Recheck the seam under head turn, raised shoulders, shading and inverted outlines.
 
+## Modular avatar assembly
+
+Use this when combining independently sourced head, body, hair or footwear. Keep originals untouched. In a common rest pose, match units, axes, applied scale and rig landmarks before editing. Compare silhouettes and local cross-sections against the complete donor bases; a body clipped for an outfit is not evidence of the intended ankle or foot shape.
+
+| Part | Fit it as | Check first |
+| --- | --- | --- |
+| Head + neck + body | One continuous skin surface when the join is visible; preserve facial topology, UVs and shape keys | Front neck contour and rear collar line, with hair and clothing hidden around the join |
+| Hair | Separate piece fitted to the scalp and following the head bone; add strand deformation only if needed | Hairline and scalp contact; face and shoulder clearance during turns |
+| Foot + shoe or boot | Complete foot inside a separate outer shell; do not weld to skin | Heel, ball, toes, sole height and cuff clearance; if the donor leg ends at the ankle, restore a suitable foot before fitting |
+
+1. **Neck:** Compare perimeter, orientation, and cross-sections from jaw to shoulders. If the rings differ, bridge through a compatible transition rather than collapsing multiple vertices onto one. Smooth only the join and blend neck/head weights across it so the shoulders stay stable during a head turn. Check seam connectivity, manifoldness and degenerate faces; UV-split duplicates can be diagnosed with the helper above, but that is not a weld. Recheck face shape keys and materials after any topology change.
+2. **Footwear:** Fit both cuff and internal foot volume without squeezing the calf to hide a mismatch. Measure the directional clearance on the same cross-section before and after. Then inspect shell penetration and sole/heel motion through flexion; a cuff measurement does not test the toe box or full shell.
+3. **Pose and render:** Use fixed camera/light pairs for before/after. Inspect front, quarter, side and rear (or a 360° turntable), plus relevant extreme and intermediate poses. For neck joins include head turns in both directions and T-pose/arms down when shoulder weights can affect the join. For footwear include stance and ankle flexion. Measure the **evaluated, posed mesh** after weights/modifiers; count cracks only where a continuous skin surface is expected. Inspect silhouettes, nape ripples, shading seams and intersections separately. Check the re-opened export if delivering an export.
+4. **Report:** Record source and license, rest alignment, pose range, evidence and remaining failures. Demo tolerances and joint angles are test inputs, not universal anatomy rules. A clean topology check alone does not establish collision-free or anatomically realistic motion.
+
+**Evidence:** Two synthetic fixtures ran on Blender 5.3.1 in headless mode without external add-ons. The neck fixture had no open or non-manifold edges or degenerate faces at 73 evaluated frames, including ±30° head turns; it did not test self-intersection or anatomical muscle motion. The boot fixture checked 96 directions at the cuff in rest and at 15° flexion; it did not verify whole-shell collision. These are manual workflows, not an automatic part-fitting tool.
+
 ## Generate a shared walk or run
 
 ```sh
