@@ -17,6 +17,6 @@ description: Build, adapt and validate editable character models from original a
 
 For the guided 2D/Paper speech deliverable, use the [full-body motion suite](references/motion-suite.md). Volumetric face, garment and VRMA checks are routed by the shared VRM guide rather than being required for every model.
 
-When combining separate 3D character bases or fitting hair or footwear, use [modular avatar assembly](references/avatar-deformation.md#modular-avatar-assembly). Choose whether to join skin, bind an accessory, or fit a shell before modifying the mesh. Check the assembled character in motion, not just the neutral seam.
+When combining separate 3D character bases or fitting hair or footwear, use [modular avatar assembly](references/avatar-deformation.md#modular-avatar-assembly). Choose whether to join skin, bind an accessory, or fit a shell before modifying the mesh. Check the assembled character in motion, not just the neutral seam. For an existing hair mesh, the optional [AnyHair tool probe](references/anyhair.md) compares mesh-to-groom conversion on closed volumes and open strips; keep the original anime silhouette and treat any guide transfer as an independently tested step.
 
 For human or anime-style full-body walk, jog, run or gait transitions, apply the [human gait review](references/avatar-deformation.md#human-gait-review). Skip it for stills, bust-up rigs and non-human locomotion where the same support pattern does not apply.

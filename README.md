@@ -29,6 +29,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 | Stylized / full 3D VRM | Volumetric characters and motion reuse |
 | Implicit sculpt (experimental) | [CPU organic blockout probe](references/sculpting.md); hard/smooth field union, coarse/fine sampling and static GLB comparison tested. No rig or VRM export. |
 | Forma (experimental) | [Optional rigid geometry probe](references/forma.md); pinned WASM CLI and matched synthetic Blender imports tested. |
+| AnyHair (experimental) | [Optional offline hair tool](references/anyhair.md); pinned mesh-to-curves probe. Not a replacement for original hair meshes or rig validation. |
 
 Deformable meshes and broader 2.5D/VRM support are roadmap targets. Paper VRM refers to flat textured meshes with a VRM-compatible rig.
 
