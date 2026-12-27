@@ -8,6 +8,11 @@ An AI agent skill and toolkit for turning reference illustrations into rigged 2D
 
 The first milestone runs in a headless Codex Cloud CPU environment. It builds a transparent billboard and an editable layered PNG rig for the four-head fixture, then renders, evaluates and compares two candidates. The [validation record](references/four-head-qa.md) documents the tested motion range and results.
 
+## 造形ガイド・用語集
+
+- [曲線ベースの造形：ベジェの使いどころ](references/curve-based-modeling.md) — 毛束、マイクアーム、縫い目などの設計と検証。
+- [プロシージャル造形・曲線の用語集](references/procedural-modeling-glossary.md) — 日本語を中心に、公式マニュアルや技術資料へリンク。
+
 ## Goals
 
 - Start from a single reference image and preserve the original character's appearance.
