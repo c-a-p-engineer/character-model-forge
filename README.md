@@ -10,6 +10,7 @@ The first milestone runs in a headless Codex Cloud CPU environment. It builds a 
 
 ## 造形ガイド・用語集
 
+- [パラメトリック素体から始める新規3Dキャラ](references/parametric-human-base.md) — 顔の選定、体型の測定、頭部に合わせた髪、配布条件。
 - [曲線ベースの造形：ベジェの使いどころ](references/curve-based-modeling.md) — 毛束、マイクアーム、縫い目などの設計と検証。
 - [プロシージャル造形・曲線の用語集](references/procedural-modeling-glossary.md) — 日本語を中心に、公式マニュアルや技術資料へリンク。
 
