@@ -14,6 +14,8 @@ Treat a reference as a measured map, not a texture to paste on the mesh. Keep an
 
 Fit underlying geometry before materials or surface markings. Save a baseline, update one measured parameter group, rerender on the same cameras, and keep the best valid candidate. For a different substantially revised design, reset the reference map and primary blockout rather than treating it as a minor shape adjustment. Compare only the same reference/camera/pose per metric; a high IoU on one silhouette is not proof of a correct face, surface detail, depth, rig, or motion. If generated turnaround views disagree, do not treat them as calibrated ground truth.
 
+When an approved artwork has distinctive paint, a stylized face, or local regions that an otherwise plausible 3D model fails to match, use [reference image mapping onto real 3D geometry](reference-image-mapping.md). It combines measured section profiles, separate geometry/color trials, visibility-aware mapping and independent glTF reload checks. Do not replace geometry with projected artwork. Skip baked-color projection for untextured/clay studies, absent approved artwork, or designs requiring different relightable materials; use the shape QA portions as appropriate.
+
 ### Use a supplied turnaround as a reference sheet
 
 - Decode the original video, then record its source hash, frame rate, chosen frame numbers and timestamps. Choose the front, both useful profiles, rear and obliques by visible landmarks, not evenly spaced timestamps. The turn can change speed; treat inferred view labels as approximate unless camera metadata establishes angles. Avoid blurred, cropped or expression-changing frames for the affected feature.
