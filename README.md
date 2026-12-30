@@ -47,6 +47,26 @@ For new rigid robots, mecha, or mechanical shape revisions, start with [procedur
 
 For Paper VRM, VRM adaptation, and avatar-specific checks, use the [shared workflow and subject routes](references/vrm-workflow.md): choose the backend and then the human, rigid robot, or mascot guidance. Existing portrait, seam and motion tools are linked only where relevant.
 
+## 分野別の制作スキル
+
+人物用のリグと物・ロボット・動物のリグは別です。ルーターは対象と用途から必要なスキルだけ選びます。
+
+| 対象 | 専門スキル | 主な検品 |
+|---|---|---|
+| 人間・アニメ人物 | [forge-human](skills/forge-human/SKILL.md) | 素体、顔・髪、衣服、歩行、表情 |
+| 物・小物・家具 | [forge-object](skills/forge-object/SKILL.md) | 寸法、面、接続、開閉・回転 |
+| ロボット | [forge-robot](skills/forge-robot/SKILL.md) | 外殻、剛体関節、干渉、構造別の動作 |
+| 動物・生物 | [forge-animal](skills/forge-animal/SKILL.md) | 種別骨格、支持、歩容、羽・尾 |
+
+[量産ジョブの仕様](references/batch-production.md)と[入力例](templates/batch-v1.json)を使って、モデルごとの作業計画を一括生成できます。
+
+```bash
+python scripts/plan_batch.py templates/batch-v1.json --output /tmp/forge-plan.json
+PYTHONPATH=scripts python -m unittest discover -s tests -p test_plan_batch.py -v
+```
+
+この CLI は **計画・振り分けのみ実装済み** です。自動造形、全種のモーション生成、実モデルの量産検証は未実証です。既存のPNG/Paper VRM等の検証済み機能は下記を参照してください。
+
 ## Workflow
 
 1. Analyze the reference image and define character features.

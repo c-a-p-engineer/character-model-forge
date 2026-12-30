@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "max_parallel": 2,
+  "jobs": [
+    {
+      "id": "human-demo",
+      "subject": "human",
+      "brief": "Original adult anime-style presenter in casual clothing; walking, expression and arm-raise review.",
+      "operation": "new",
+      "delivery": "animated",
+      "format": "glb",
+      "motion_profile": "humanoid",
+      "motion_cases": ["neutral", "walk", "arm_raise", "blink"],
+      "max_iterations": 3
+    },
+    {
+      "id": "desk-lamp-demo",
+      "subject": "object",
+      "brief": "Original adjustable desk lamp visual prop with a movable hinge.",
+      "operation": "new",
+      "delivery": "animated",
+      "format": "glb",
+      "motion_profile": "hinged",
+      "max_iterations": 3
+    },
+    {
+      "id": "rescue-robot-demo",
+      "subject": "robot",
+      "brief": "Original unarmed four-legged fictional rescue robot visual asset.",
+      "operation": "new",
+      "delivery": "animated",
+      "format": "glb",
+      "motion_profile": "quadruped",
+      "max_iterations": 3
+    },
+    {
+      "id": "cat-demo",
+      "subject": "animal",
+      "brief": "Original stylized cat visual asset, walking and turning.",
+      "operation": "new",
+      "delivery": "animated",
+      "format": "glb",
+      "motion_profile": "quadruped",
+      "max_iterations": 3
+    }
+  ]
+}

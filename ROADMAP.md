@@ -11,6 +11,15 @@ The four-head fixture now has verified v0.1 foundations and the first usable gui
 - Reuse established tools; keep the agent workflow independent of any one modeling backend.
 - No mandatory paid service or GPU. Do not add fragile dependencies merely for convenience.
 
+## Domain routes and batch foundation
+
+- [x] Four subject-specific skills, shared intake/review gates, deterministic batch plan and fixtures.
+- [ ] Species-specific animal motion and object/robot animation backend fixtures through actual export/reload.
+- [ ] Batch execution with bounded concurrency, reproducible assets, independent visual review and accepted-only registration.
+- [ ] Validate representative end-to-end production jobs for each route, including elapsed time, failure recovery and cross-job isolation.
+
+The batch planner generates a reviewable plan, not finished models. Existing tested backend support is unchanged.
+
 ## v0.1 — Foundations and static baseline
 
 - [x] Create an installable agent skill (SKILL.md), references, scripts, schemas, examples and tests.
