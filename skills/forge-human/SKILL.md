@@ -13,6 +13,20 @@ Read the [common Forge workflow](../../SKILL.md) first if it is not already load
 
 For a new human or anime-style character where an original design is needed but a procedural base is acceptable, use [parametric human base modeling](../../references/parametric-human-base.md). Keep face, body, iris texture and hair as separate decisions; distinguish this route from a fully scratch-built mesh and verify the output rights before choosing a generator.
 
+**Mazat / rapid original anime VRM route.** For a new, editable anime humanoid or a batch of independent designs, prefer checking [Mazat](https://github.com/maravillalabs/mazat) before building a custom generator if the base policy above permits it. Not a reference reconstruction tool, a CC0 claim, or a reason to reuse a production character. For an unrelated character start from the bundled library in a clean project, not a recolor of an existing production VRM. Check the upstream license and rights of each imported asset separately; do not vendor the asset library here.
+
+1. Use an isolated checkout. Tested upstream revision: `9b1d42a93d1ac96f98878bb40704cdbf3b2e0862`, Node.js 22.12+. Keep the matching library and record the revision. Smoke test from the Mazat root (use fresh output names):
+   
+   ```sh
+   npm ci
+   node tools/create.mjs examples/anime-detailed.json forge-test > forge-report.json
+   node tools/create.mjs "$(node -p "require('./forge-report.json').project")" forge-check > forge-check.json
+   ```
+
+2. For real work copy the example to a separate brief. Choose `build: AnimeDetailed`, body preset and proportions before hair and clothes. Under `detailed.values`, `frame` is shoulder width, `neck` is neck **width**, not length, and `traps` adjusts the trapezius. Do not hide a long neck with a collar. Vary silhouette, eyes, hairstyle and outfit, not just colors. Use catalog IDs from this checkout. Lock approved deeper layers.
+3. Export twice with the same settings except for `locks.AllHair` (selected style vs `Bald` on a diagnostic copy). Verify the selected hair actually disappeared. Read the actual output paths from the CLI report. Reopen VRM 1.0 in an independent viewer such as Three.js + @pixiv/three-vrm. Compare hair on/off at 0°, 45°, 90° with identical camera, pose and lighting. Inspect eyes in profile, nape, shoulder slope, collar clearance, full body including hands and feet, neutral and smiling close-ups. Check an A-pose AND arms lowered for garment intersections. A posed preview is not a walking test.
+4. Deliver the selected VRM together with its editable `.avatar.json` and previews. Check humanoid bones, expressions, MToon and hair spring configuration; report actual animation tests separately. Re-export the saved project using the same pinned version and compare both VRM SHA-256 values. Investigate differences rather than claiming reproducibility from filenames or size. Keep hashes, any failures and design-specific recipes in the project workspace, not this skill.
+
 **Japanese-animation face proportions (new adult anime designs).** Use the [numerical face-ratio model](face-ratio/README.md) before creating the head mesh. The C++17 tool seeds facial proportions from a published Japanese-animation study, couples eye width/gap/margins, normalizes vertical landmarks, separates nose height from forward protrusion and globe/iris measurements, and validates a symmetric Bezier front proxy. Treat measured population statistics and tentative calibration parameters separately; prioritize an approved identity or reference over generic averages. The proxy does not validate a full 3D face, rig or aesthetic preference: inspect actual exports in neutral and expression poses. Do not recalculate an approved base for unrelated outer-part edits.
 
 **Inner geometry is authoritative (3D character edits).** Treat the approved base anatomy (including the head, face contour, eyelid geometry, and ears) as the reference for fitted parts. Do not reshape it to compensate for a mismatch in eyes, hair, clothing, eyewear, or other accessories. Fit the requested outer or separate part to the approved deeper geometry, not the reverse.
