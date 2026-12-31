@@ -29,3 +29,14 @@ For human or anime-style full-body walk, jog, run or gait transitions, apply the
 ## Motion and acceptance
 
 Select only the motion needed by the job. For a full-body human rig, inspect neutral, blink/gaze/speech where specified, arm raise/shoulder/elbow/wrist, hip/knee/ankle, walk/run, jump and landing as applicable. Compare foot contacts and body mechanics, deformation and clothes/skin/hair clearance at pose extremes and intermediate frames; inspect face, hairline, sleeves, hem, hands and feet in matched close-ups. Secondary motion follows the main action with plausible lag, not excessive oscillation. For flat 2D, use the root guided PNG/Paper route and its supported view limits. Static deliverables need no mandatory rig.
+
+## Anime portrait: paired fringe visibility check (static)
+
+Use this when two eyes should read clearly through a layered fringe. Don't use it to grade beauty or require symmetry in deliberately covered-eye designs.
+
+1. Review the bare face first; freeze the accepted head and neck. For each new facial variant, make its own hair-off control. Match the eye opening, upper liner, iris, pupils and highlights as a group before locking it. Don't move the face to fix a hair issue.
+2. For a swept fringe, adjust lock tip height, sweep and side-lock spacing separately. For longitudinal kinks, smooth along each guide, not across adjacent locks. Preserve root and tip. Check both directions: a near-side lock can obscure the iris only at one yaw.
+3. Render the same mesh at 0 and ±45 degrees with hair hidden and visible. Lock camera framing, lighting, pose and sampling. Prefer iris object masks. For centered square portraits with saturated red irises only, [visibility.py](scripts/visibility.py) estimates visible red pixels from paired PNGs: `python visibility.py off.png on.png` (NumPy, Pillow). Inspect masks first; change thresholds for other colors/framing, and reject contaminated masks.
+4. Per eye and angle, report area(off ∩ on) / area(off), not the average across views. Use the worst case as a warning (trial threshold 95%, not an anatomical rule). Check catchlights, lid contour, strand gaps, ear silhouette, floating pins and jaw manually even when the score is high. Repeat with a changed eye spacing and aperture before promoting the procedure. Don't promote the character preset without art approval.
+
+Static trial: on the same head base, three variants of aperture, iris scale and spacing were retested at 720 px with fixed cameras. Raising and shifting the offending outer fringe while retaining the facial geometry improved worst-eye red-mask retention from 90.04% to 100% on the affected variant. Remaining mouth artifacts on another variant demonstrate why this does not qualify a whole face. No independent head or animation validation yet.
