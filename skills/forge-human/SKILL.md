@@ -5,6 +5,8 @@ description: Model and validate human or anime-style humanoid characters, their 
 
 # Human specialist
 
+For head/neck, neck/shoulder or other organic joins, use [forge-part-join](../forge-part-join/SKILL.md) before bridging and again during static and motion QA.
+
 Read the [common Forge workflow](../../SKILL.md) first if it is not already loaded. For original art use [reference-led modeling](../../references/reference-led-modeling.md); for an existing avatar use [human-avatar modeling](../../references/vrm-human.md). Prioritize the approved front reference for identity, then coherent profile/rear; do not distort the mesh to satisfy inconsistent views.
 
 **Base-first decision for new full 3D characters.** Unless the brief requires work from scratch, check approved bases already in the project workspace first. If none fits, search for an external base with clear rights; build a new base only when the candidates do not fit. Record the candidates and the reason for the choice in the project's asset register, not in this public skill. Before adopting a base, compare frontal, three-quarter and side views without relying on hair or color to hide face mismatch. For animation, spot-check elbow and knee bends and, when needed, blinking and mouth opening. Verify source and actual export sizes separately, and check the rights for editing, commercial use and redistribution of both original and modified files against the intended delivery. Private repository visibility does not guarantee that access is limited to the license holder. If rights or access are unclear, keep the official source link and do not commit the binary. This does not override an explicit request to model from scratch, existing-asset animation, or the mechanical-modeling route.
